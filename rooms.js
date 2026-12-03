@@ -10,6 +10,7 @@ const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const { stripExternalLinks } = require('./rooms-links');
 const { mountGames, initGames } = require('./rooms-games');
+const { checkAndGrantAchievements } = require('./achievements');
 
 // Иерархия ролей: user < junior_moderator < moderator < senior_moderator < admin
 const RANK = { user: 0, junior_moderator: 1, moderator: 2, senior_moderator: 3, admin: 4 };
@@ -480,6 +481,7 @@ async function redeemSecretCode(userId, raw) {
     await db().run('INSERT INTO secret_code_uses (code, user_id, used_at) VALUES (?, ?, ?)', [code, userId, nowIso()]);
     await db().run('UPDATE secret_codes SET uses = uses + 1 WHERE code = ?', [code]);
     const total = await addPoints(userId, row.points);
+    checkAndGrantAchievements(db(), userId).catch(() => {}); // «Счастливчик»
     return { code, points: row.points, total };
 }
 
@@ -646,6 +648,25 @@ async function postMessage(req, res) {
     }
 
     text = stripExternalLinks(text);
+
+    // Кастомные смайлы (:name:) можно использовать, только если куплены
+    const emojiNames = [...new Set(
+        [...text.matchAll(/:([a-z0-9_]{2,24}):/gi)].map((m) => m[1].toLowerCase())
+    )];
+    if (emojiNames.length) {
+        const owned = await db().all(
+            `SELECT ce.name FROM user_custom_emojis uce
+             JOIN custom_emojis ce ON ce.id = uce.custom_emoji_id
+             WHERE uce.user_id = ? AND ce.active = 1`,
+            [me.id]
+        );
+        const ownedSet = new Set(owned.map((r) => r.name));
+        const missing = emojiNames.filter((n) => !ownedSet.has(n));
+        if (missing.length) {
+            throw new HttpError(403, `Эти смайлы не куплены: ${missing.map((n) => ':' + n + ':').join(', ')}`);
+        }
+    }
+
     const refs = await resolveRefs(text);
     const id = (await db().run(
         `INSERT INTO room_messages (room_id, user_id, text, kind, created_at, mentions, footages, effect)
@@ -663,6 +684,7 @@ async function postMessage(req, res) {
     const msg = serializeMessage(await fetchMessage(id));
     broadcast(room.id, 'message', msg);
     await notifyMentions(room, me, msg, refs.mentions);
+    checkAndGrantAchievements(db(), me.id).catch(() => {}); // «Звезда чата»
     res.status(201).json(msg);
 }
 

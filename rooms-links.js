@@ -1,7 +1,7 @@
 // rooms-links.js — защита от внешних ссылок в чате комнат.
 // Ссылки на свой сайт (OWN_HOSTS в .env) остаются, остальные заменяются на «[ссылка удалена]».
 
-const OWN_HOSTS = (process.env.OWN_HOSTS || 'burmolda.ru,www.burmolda.ru')
+const OWN_HOSTS = (process.env.OWN_HOSTS || 'burmolda.ru,www.burmolda.ru,mellfootages.online')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);

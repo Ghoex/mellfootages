@@ -19,6 +19,15 @@ const { mountMailAuth, initMailAuth } = require('./mail-auth');
 const { mountGoogleAuth, initGoogleAuth } = require('./google-auth');
 const { mountFeatures, initFeatures, markUploaded, getVideoExtras, renameVideoExtras, deleteVideoExtras } = require('./features');
 const { mountMusicExt, initMusicExt } = require('./music-ext');
+const {
+    ACHIEVEMENTS,
+    checkAndGrantAchievements,
+    getUserAchievements,
+    grantAchievement,
+    revokeAchievement,
+    hasAchievement,
+    initAchievements,
+} = require('./achievements');
 
 let ffmpegPath = null;
 try {
@@ -35,7 +44,49 @@ const VIDEOS_DIR = path.join(__dirname, 'videos');
 const UPLOADS_DIR = path.join(__dirname, 'public', 'uploads');
 const THUMB_DIR = path.join(UPLOADS_DIR, 'thumbs');
 const AVATAR_DIR = path.join(UPLOADS_DIR, 'avatars');
+const CUSTOM_EMOJI_DIR = path.join(UPLOADS_DIR, 'custom-emojis');
 const SUBMISSIONS_DIR = path.join(__dirname, 'submissions');
+const SPECIAL_FILE = path.join(__dirname, 'special.json');
+
+// ============================================================
+// SPECIAL ФУТАЖИ (список имён файлов в special.json)
+// ============================================================
+function loadSpecialSet() {
+    try {
+        const raw = JSON.parse(fs.readFileSync(SPECIAL_FILE, 'utf8'));
+        return new Set(Array.isArray(raw) ? raw.map(String) : []);
+    } catch {
+        return new Set();
+    }
+}
+
+function saveSpecialSet(set) {
+    try {
+        fs.writeFileSync(SPECIAL_FILE, JSON.stringify([...set], null, 2), 'utf8');
+    } catch (error) {
+        console.error('Не удалось сохранить special.json:', error);
+    }
+}
+
+function markVideoSpecial(filename) {
+    const set = loadSpecialSet();
+    set.add(filename);
+    saveSpecialSet(set);
+}
+
+function unmarkVideoSpecial(filename) {
+    const set = loadSpecialSet();
+    set.delete(filename);
+    saveSpecialSet(set);
+}
+
+function renameVideoSpecial(oldFilename, newFilename) {
+    const set = loadSpecialSet();
+    if (!set.has(oldFilename)) return;
+    set.delete(oldFilename);
+    set.add(newFilename);
+    saveSpecialSet(set);
+}
 
 const ALLOWED_VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.webm', '.mov'];
 const ALLOWED_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
@@ -85,6 +136,29 @@ async function addColumnIfNotExists(table, column, definition) {
         await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
         console.log(`[миграция] добавлена колонка ${table}.${column}`);
     }
+}
+
+// Таблицы secret_codes / secret_code_uses — «родные» для rooms.js
+// (code TEXT PRIMARY KEY, колонка `uses`, см. initRooms в rooms.js).
+// Раньше здесь по ошибке создавалась ПАРАЛЛЕЛЬНАЯ схема (id autoincrement,
+// uses_count) — если она успела создаться первой, у таблицы в базе нет
+// колонки `uses`, и rooms.js падает. Приводим схему обратно к «родной».
+async function fixSecretCodesSchemaIfNeeded() {
+    const codeCols = await db.all(`PRAGMA table_info(secret_codes)`);
+    const hasUses = codeCols.some(c => c.name === 'uses');
+    if (codeCols.length && !hasUses) {
+        console.log('[миграция] secret_codes была создана с чужой схемой — пересоздаю под rooms.js…');
+        await db.exec(`DROP TABLE IF EXISTS secret_codes`);
+    }
+
+    const useCols = await db.all(`PRAGMA table_info(secret_code_uses)`);
+    const hasCode = useCols.some(c => c.name === 'code');
+    if (useCols.length && !hasCode) {
+        console.log('[миграция] secret_code_uses была создана с чужой схемой — пересоздаю под rooms.js…');
+        await db.exec(`DROP TABLE IF EXISTS secret_code_uses`);
+    }
+    // Дальше initRooms(db) (вызывается чуть ниже) создаст обе таблицы
+    // заново по правильной схеме и ensureSecretCodes() заполнит их кодами.
 }
 
 async function queueNotification({ type, targetUserId = null, targetChatId = null, title = '', message = '', imagePath = null, link = null }) {
@@ -228,7 +302,7 @@ function freshSiteHtml(res, file) {
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: freshSiteHtml }));
 app.use('/uploads', express.static(UPLOADS_DIR));
 
-for (const dir of [VIDEOS_DIR, SOUNDS_DIR, UPLOADS_DIR, THUMB_DIR, AVATAR_DIR, SUBMISSIONS_DIR]) {
+for (const dir of [VIDEOS_DIR, SOUNDS_DIR, UPLOADS_DIR, THUMB_DIR, AVATAR_DIR, CUSTOM_EMOJI_DIR, SUBMISSIONS_DIR]) {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 }
 
@@ -283,15 +357,35 @@ const avatarStorage = multer.diskStorage({
         cb(null, `${userId}_${Date.now()}${path.extname(file.originalname).toLowerCase()}`);
     }
 });
+// GIF разрешён для анимированных аватарок
+const ALLOWED_AVATAR_EXTENSIONS = [...ALLOWED_IMAGE_EXTENSIONS, '.gif'];
 const avatarFileFilter = (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (ALLOWED_IMAGE_EXTENSIONS.includes(ext)) cb(null, true);
-    else cb(new Error('Только изображения: png, jpg, jpeg, webp'), false);
+    if (ALLOWED_AVATAR_EXTENSIONS.includes(ext)) cb(null, true);
+    else cb(new Error('Только изображения: png, jpg, jpeg, webp, gif'), false);
 };
 const uploadAvatar = multer({
     storage: avatarStorage,
     fileFilter: avatarFileFilter,
     limits: { fileSize: 5 * 1024 * 1024 }
+});
+
+// Кастомные эмодзи (загружаются мл. модератором и выше)
+const customEmojiStorage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, CUSTOM_EMOJI_DIR),
+    filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, `emoji_${Date.now()}${ext}`);
+    }
+});
+const uploadCustomEmoji = multer({
+    storage: customEmojiStorage,
+    fileFilter: (req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        if (['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) cb(null, true);
+        else cb(new Error('Только изображения: png, jpg, webp, gif'), false);
+    },
+    limits: { fileSize: 2 * 1024 * 1024 }
 });
 
 const submissionStorage = multer.diskStorage({
@@ -498,7 +592,13 @@ app.get('/videos/:filename', (req, res) => {
 // ============================================================
 app.post('/admin/upload', requireVerifier, uploadVideo.single('videoFile'), (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Файл не получен' });
-    res.json({ success: true, filename: req.file.filename });
+    // Галочка «special футаж» в форме загрузки
+    const specialFlag = String(req.body.special || '').toLowerCase();
+    const isSpecial = specialFlag === '1' || specialFlag === 'true' || specialFlag === 'on';
+    if (isSpecial) {
+        try { markVideoSpecial(req.file.filename); } catch (e) { console.error('special mark error:', e); }
+    }
+    res.json({ success: true, filename: req.file.filename, special: isSpecial });
 });
 
 app.get('/api/videos', (req, res) => {
@@ -544,6 +644,7 @@ app.get('/api/videos', (req, res) => {
             const protocol = req.secure ? 'https' : 'http';
             const baseUrl = `${protocol}://${req.get('host')}`;
 
+            const specialSet = loadSpecialSet();
             const result = videoFiles.map(name => {
                 const sub = subByFile.get(name);
                 const extras = extrasByFile.get(name) || { tags: [], likes: 0, downloads: 0, uploaded_at: null };
@@ -555,6 +656,7 @@ app.get('/api/videos', (req, res) => {
                     likes: extras.likes,
                     downloads: extras.downloads,
                     uploaded_at: extras.uploaded_at,
+                    special: specialSet.has(name),
                     uploader: sub ? {
                         username: sub.username,
                         role: sub.role,
@@ -646,6 +748,7 @@ app.delete('/api/admin/videos/:filename', requireAdmin, async (req, res) => {
         await db.run('DELETE FROM video_downloads WHERE video_name = ?', [filename]);
         await db.run('DELETE FROM collection_items WHERE video_name = ?', [filename]);
         await deleteVideoExtras(filename);
+        try { unmarkVideoSpecial(filename); } catch (e) { console.error('special unmark error:', e); }
 
         res.json({ success: true, message: 'Видео удалено' });
     } catch (error) {
@@ -693,11 +796,40 @@ app.post('/api/admin/videos/:filename/rename', requireAdmin, async (req, res) =>
         await db.run('UPDATE video_downloads SET video_name = ? WHERE video_name = ?', [newFilename, oldFilename]);
         await db.run('UPDATE collection_items SET video_name = ? WHERE video_name = ?', [newFilename, oldFilename]);
         await renameVideoExtras(oldFilename, newFilename);
+        try { renameVideoSpecial(oldFilename, newFilename); } catch (e) { console.error('special rename error:', e); }
 
         res.json({ success: true, message: 'Видео переименовано', new_filename: newFilename });
     } catch (error) {
         console.error('Error renaming video:', error);
         res.status(500).json({ error: 'Ошибка при переименовании видео' });
+    }
+});
+
+// ============================================================
+// SPECIAL ФУТАЖИ: переключение (админ / старший модератор)
+// ============================================================
+app.post('/api/admin/videos/:filename/special', requireVerifier, async (req, res) => {
+    try {
+        const filename = decodeURIComponent(req.params.filename);
+        if (!filename || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+            return res.status(400).json({ error: 'Некорректное имя файла' });
+        }
+        if (!ALLOWED_UPLOAD_EXTENSIONS.includes(path.extname(filename).toLowerCase())) {
+            return res.status(400).json({ error: 'Некорректный тип файла' });
+        }
+        const filepath = path.join(VIDEOS_DIR, filename);
+        if (!isPathInside(VIDEOS_DIR, filepath)) return res.status(403).json({ error: 'Access denied' });
+        if (!fs.existsSync(filepath)) return res.status(404).json({ error: 'Видео не найдено' });
+
+        const wanted = req.body && (req.body.special === true || req.body.special === 1 || req.body.special === '1' || req.body.special === 'true');
+        if (wanted) markVideoSpecial(filename);
+        else unmarkVideoSpecial(filename);
+
+        console.log(`[ADMIN] ${req.user.username} ${wanted ? 'added to' : 'removed from'} special: ${filename}`);
+        res.json({ success: true, filename, special: wanted });
+    } catch (error) {
+        console.error('Error toggling special:', error);
+        res.status(500).json({ error: 'Ошибка при переключении special' });
     }
 });
 
@@ -818,6 +950,33 @@ app.post('/api/likes/:videoName', async (req, res) => {
         res.json({ liked: false });
     } else {
         await db.run('INSERT INTO video_likes (user_id, video_name) VALUES (?, ?)', [userId, videoName]);
+
+        // Начисляем очки за лайки: лимит 5 лайков в день
+        try {
+            const today = new Date().toISOString().slice(0, 10);
+            await db.run(
+                'INSERT INTO daily_like_points (user_id, date, count) VALUES (?, ?, 0) ON CONFLICT(user_id, date) DO NOTHING',
+                [userId, today]
+            );
+            const dailyRow = await db.get(
+                'SELECT count FROM daily_like_points WHERE user_id = ? AND date = ?',
+                [userId, today]
+            );
+            if ((dailyRow?.count || 0) < 5) {
+                await db.run(
+                    'UPDATE daily_like_points SET count = count + 1 WHERE user_id = ? AND date = ?',
+                    [userId, today]
+                );
+                await db.run(
+                    'INSERT INTO user_points (user_id, points) VALUES (?, 1) ON CONFLICT(user_id) DO UPDATE SET points = points + 1',
+                    [userId]
+                );
+            }
+        } catch (e) { console.error('Ошибка начисления очков за лайк:', e.message); }
+
+        // Проверяем достижения красность / активист
+        checkAndGrantAchievements(db, userId).catch(() => {});
+
         res.json({ liked: true });
     }
 });
@@ -918,6 +1077,7 @@ app.get('/api/user/:username', async (req, res) => {
         WHERE ut.user_id = ?
         ORDER BY ut.assigned_at ASC
     `, [user.id]);
+    const achievements = await getUserAchievements(db, user.id);
 
     const visible = user.activity_visible == null ? true : !!user.activity_visible;
 
@@ -931,7 +1091,8 @@ app.get('/api/user/:username', async (req, res) => {
         points: points?.points || 0,
         public_collections: collections,
         likes_count: likesCount.total,
-        tags
+        tags,
+        achievements
     });
 });
 
@@ -943,6 +1104,7 @@ app.get('/api/profile', async (req, res) => {
     const points = await db.get('SELECT points FROM user_points WHERE user_id = ?', [userId]);
     const likes = await db.all('SELECT video_name FROM video_likes WHERE user_id = ?', [userId]);
     const collections = await db.all('SELECT id, name, is_public FROM collections WHERE user_id = ?', [userId]);
+    const achievements = await getUserAchievements(db, userId);
 
     res.json({
         username: req.session.user.username,
@@ -956,7 +1118,8 @@ app.get('/api/profile', async (req, res) => {
         points: points?.points || 0,
         emoji: (await db.get('SELECT emoji FROM user_emoji WHERE user_id = ? AND selected_at IS NOT NULL ORDER BY selected_at DESC LIMIT 1', [userId]))?.emoji || null,
         liked_videos: likes.map(l => l.video_name),
-        collections
+        collections,
+        achievements
     });
 });
 
@@ -1154,6 +1317,7 @@ app.post('/api/collections', async (req, res) => {
         'INSERT INTO collections (user_id, name, description, is_public, created_at) VALUES (?, ?, ?, ?, ?)',
         [req.session.user.id, cleanName, cleanDescription, is_public ? 1 : 0, new Date().toISOString()]
     );
+    checkAndGrantAchievements(db, req.session.user.id).catch(() => {}); // «Коллекционер»
     res.json({ success: true, id: result.lastID });
 });
 
@@ -1339,9 +1503,9 @@ app.post('/api/register/confirm', authLimiter, async (req, res) => {
 
         const result = await db.run(
             `INSERT INTO users
-                (username, password, role, telegram_id, telegram_username, terms_accepted_at, terms_version)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [pending.username, pending.passwordHash, 'user', pending.telegramId, telegramUsername, pending.termsAcceptedAt, TERMS_VERSION]
+                (username, password, role, telegram_id, telegram_username, terms_accepted_at, terms_version, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [pending.username, pending.passwordHash, 'user', pending.telegramId, telegramUsername, pending.termsAcceptedAt, TERMS_VERSION, new Date().toISOString()]
         );
 
         try {
@@ -1390,6 +1554,9 @@ app.post('/api/login', authLimiter, async (req, res) => {
                 is_verified: !!user.is_verified,
                 telegram_linked: false
             };
+            // На случай достижений, которые ни к какому действию не привязаны
+            // (возраст аккаунта, «один из первых 10») — проверяем при каждом входе.
+            checkAndGrantAchievements(db, user.id).catch(() => {});
             res.json({ success: true, user: req.session.user });
         });
     } catch (err) {
@@ -1528,9 +1695,13 @@ app.post('/api/submissions',
                 [userId, todayStart.toISOString()]
             );
 
-            if (count.total >= 5) {
+            // Мемодел-достижение даёт лимит 20/день вместо 5
+            const hasMemodel = await hasAchievement(db, userId, 'memoodel');
+            const dailyLimit = hasMemodel ? 20 : 5;
+
+            if (count.total >= dailyLimit) {
                 fs.unlink(req.file.path, () => { });
-                return res.status(400).json({ error: 'Макс 5 футажей в день' });
+                return res.status(400).json({ error: `Макс ${dailyLimit} футажей в день` });
             }
 
             await db.run(
@@ -1594,6 +1765,9 @@ app.post('/api/admin/submissions/:id/approve', requireModerator, async (req, res
 
         await queueNotification({ type: 'broadcast_footage', title: newName, link: videoLink });
         await queueNotification({ type: 'personal_approved', targetUserId: sub.user_id, title: newName, link: videoLink });
+
+        // Проверяем достижение «Мемодел» после одобрения
+        checkAndGrantAchievements(db, sub.user_id).catch(() => {});
 
         res.json({ success: true });
     });
@@ -1971,6 +2145,361 @@ app.delete('/api/admin/users/:id/tags/:tagId', requireTagGranter, async (req, re
 });
 
 // ============================================================
+// ДОСТИЖЕНИЯ (АЧИВКИ)
+// ============================================================
+
+// Каталог всех достижений — для рендера бейджей и для выпадающего
+// списка в админке (только ручные достижения можно выдавать вручную).
+app.get('/api/achievements/catalog', (req, res) => {
+    res.json(Object.values(ACHIEVEMENTS).map(a => ({
+        id: a.id,
+        name: a.name,
+        icon: a.icon,
+        color: a.color,
+        description: a.description,
+        auto: !!a.auto,
+    })));
+});
+
+app.get('/api/admin/users/:id/achievements', requireModerator, async (req, res) => {
+    try {
+        const achievements = await getUserAchievements(db, req.params.id);
+        res.json(achievements);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Failed to load achievements' });
+    }
+});
+
+// Выдавать вручную можно только неавтоматические достижения (сейчас — «Легенда»),
+// и делают это только старшие модераторы/админ (requireVerifier).
+app.post('/api/admin/users/:id/achievements', requireVerifier, async (req, res) => {
+    try {
+        const userId = Number(req.params.id);
+        const { achievement_id } = req.body;
+        const ach = ACHIEVEMENTS[achievement_id];
+        if (!ach) return res.status(400).json({ error: 'Достижение не найдено' });
+        if (ach.auto) return res.status(400).json({ error: 'Это достижение выдаётся автоматически' });
+
+        const user = await db.get('SELECT id FROM users WHERE id = ?', [userId]);
+        if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+
+        if (await hasAchievement(db, userId, achievement_id)) {
+            return res.status(409).json({ error: 'У пользователя уже есть это достижение' });
+        }
+
+        await grantAchievement(db, userId, achievement_id, req.session.user.id);
+        res.json({ success: true });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось выдать достижение' });
+    }
+});
+
+app.delete('/api/admin/users/:id/achievements/:achievementId', requireVerifier, async (req, res) => {
+    try {
+        await revokeAchievement(db, req.params.id, req.params.achievementId);
+        res.json({ success: true });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось снять достижение' });
+    }
+});
+
+// Разовый пересчёт автоматических достижений для ВСЕХ пользователей —
+// нужен, потому что обычная проверка срабатывает только в момент события
+// (лайк, сообщение, коллекция, логин), а не задним числом для старых данных.
+app.post('/api/admin/achievements/recheck-all', requireAdmin, async (req, res) => {
+    try {
+        const users = await db.all('SELECT id FROM users');
+        let totalGranted = 0;
+        const perUser = [];
+        const errors = [];
+        for (const u of users) {
+            try {
+                const granted = await checkAndGrantAchievements(db, u.id);
+                if (granted.length) {
+                    totalGranted += granted.length;
+                    perUser.push({ user_id: u.id, granted });
+                }
+            } catch (e) {
+                console.error(`[achievements/recheck-all] ошибка для user#${u.id}:`, e);
+                errors.push({ user_id: u.id, error: e.message || String(e) });
+            }
+        }
+        res.json({ success: true, usersChecked: users.length, totalGranted, details: perUser, errors });
+    } catch (error) {
+        console.error('[achievements/recheck-all]', error);
+        res.status(500).json({ error: 'Не удалось пересчитать достижения: ' + (error.message || error) });
+    }
+});
+
+// ============================================================
+// СЕКРЕТНЫЕ КОДЫ (очки) — администрирование.
+// Активация кода пользователем (/api/me/code), покупка эмодзи и т.д.
+// уже реализованы в rooms.js (mountRooms) — здесь только CRUD для админки,
+// работающий с ТОЙ ЖЕ таблицей secret_codes (code TEXT PRIMARY KEY, uses, ...).
+// ============================================================
+
+// Список кодов — видят модераторы, создают/удаляют только полноправные админы
+app.get('/api/admin/codes', requireModerator, async (req, res) => {
+    try {
+        const codes = await db.all(`
+            SELECT code, points, max_uses, uses, active, note
+            FROM secret_codes
+            ORDER BY code ASC
+        `);
+        res.json(codes);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Failed to load codes' });
+    }
+});
+
+app.post('/api/admin/codes', requireAdmin, async (req, res) => {
+    try {
+        const code = String(req.body.code || '').trim().toUpperCase();
+        const points = Number(req.body.points);
+        // В rooms.js max_uses = NULL означает «без лимита», 0 из формы трактуем так же.
+        const maxUsesRaw = req.body.max_uses;
+        const maxUses = (maxUsesRaw === '' || maxUsesRaw == null || Number(maxUsesRaw) <= 0)
+            ? null
+            : Number(maxUsesRaw);
+        const note = req.body.note ? String(req.body.note).trim().slice(0, 200) : null;
+
+        if (!code || code.length > 64) return res.status(400).json({ error: 'Некорректный код' });
+        if (!Number.isInteger(points) || points <= 0) return res.status(400).json({ error: 'Очки должны быть положительным числом' });
+        if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 0)) {
+            return res.status(400).json({ error: 'Некорректный лимит активаций' });
+        }
+
+        await db.run(
+            `INSERT INTO secret_codes (code, points, max_uses, uses, active, note)
+             VALUES (?, ?, ?, 0, 1, ?)`,
+            [code, points, maxUses, note]
+        );
+        res.json({ success: true });
+    } catch (error) {
+        if (String(error.message || '').includes('UNIQUE')) {
+            return res.status(409).json({ error: 'Такой код уже существует' });
+        }
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось создать код' });
+    }
+});
+
+app.patch('/api/admin/codes/:code/toggle', requireAdmin, async (req, res) => {
+    try {
+        const code = String(req.params.code || '').toUpperCase();
+        const row = await db.get('SELECT active FROM secret_codes WHERE code = ?', [code]);
+        if (!row) return res.status(404).json({ error: 'Код не найден' });
+        await db.run('UPDATE secret_codes SET active = ? WHERE code = ?', [row.active ? 0 : 1, code]);
+        res.json({ success: true, active: !row.active });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось изменить код' });
+    }
+});
+
+app.delete('/api/admin/codes/:code', requireAdmin, async (req, res) => {
+    try {
+        const code = String(req.params.code || '').toUpperCase();
+        await db.run('DELETE FROM secret_code_uses WHERE code = ?', [code]);
+        await db.run('DELETE FROM secret_codes WHERE code = ?', [code]);
+        res.json({ success: true });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось удалить код' });
+    }
+});
+
+// ============================================================
+// КАСТОМНЫЕ СМАЙЛЫ (гифки/картинки для комнат)
+// Таблицы custom_emojis / user_custom_emojis создаёт achievements.js,
+// multer uploadCustomEmoji и CUSTOM_EMOJI_DIR уже были объявлены выше —
+// не хватало только роутов, которые их связывают.
+// ============================================================
+
+const customEmojiDto = (row, ownedSet) => ({
+    id: row.id,
+    name: row.name,
+    url: '/uploads/custom-emojis/' + encodeURIComponent(row.filename),
+    price: row.price,
+    active: !!row.active,
+    owned: ownedSet ? ownedSet.has(row.id) : undefined,
+});
+
+// ---- Админка: загрузка/управление ----
+
+app.get('/api/admin/custom-emojis', requireModerator, async (req, res) => {
+    try {
+        const rows = await db.all(`
+            SELECT ce.*, u.username AS uploaded_by_name,
+                   (SELECT COUNT(*) FROM user_custom_emojis uce WHERE uce.custom_emoji_id = ce.id) AS bought_count
+            FROM custom_emojis ce
+            LEFT JOIN users u ON u.id = ce.uploaded_by
+            ORDER BY ce.id DESC
+        `);
+        res.json(rows.map(r => ({ ...customEmojiDto(r), bought_count: r.bought_count, uploaded_by_name: r.uploaded_by_name })));
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Failed to load custom emojis' });
+    }
+});
+
+app.post('/api/admin/custom-emojis', requireAdmin, (req, res) => {
+    uploadCustomEmoji.single('file')(req, res, async (err) => {
+        if (err) return res.status(400).json({ error: err.message || 'Не удалось загрузить файл' });
+        try {
+            const name = String(req.body.name || '').trim().toLowerCase();
+            const price = Number(req.body.price);
+
+            if (!/^[a-z0-9_]{2,24}$/.test(name)) {
+                if (req.file) fs.unlink(req.file.path, () => {});
+                return res.status(400).json({ error: 'Название: только латиница/цифры/подчёркивание, 2–24 символа' });
+            }
+            if (!Number.isInteger(price) || price <= 0) {
+                if (req.file) fs.unlink(req.file.path, () => {});
+                return res.status(400).json({ error: 'Цена должна быть положительным числом' });
+            }
+            if (!req.file) return res.status(400).json({ error: 'Прикрепите файл (png/jpg/webp/gif)' });
+
+            await db.run(
+                `INSERT INTO custom_emojis (name, filename, price, uploaded_by, uploaded_at, active)
+                 VALUES (?, ?, ?, ?, ?, 1)`,
+                [name, req.file.filename, price, req.session.user.id, new Date().toISOString()]
+            );
+            res.json({ success: true });
+        } catch (error) {
+            if (req.file) fs.unlink(req.file.path, () => {});
+            if (String(error.message || '').includes('UNIQUE')) {
+                return res.status(409).json({ error: 'Смайл с таким названием уже существует' });
+            }
+            console.error(error);
+            res.status(500).json({ error: 'Не удалось сохранить смайл' });
+        }
+    });
+});
+
+app.patch('/api/admin/custom-emojis/:id/toggle', requireAdmin, async (req, res) => {
+    try {
+        const row = await db.get('SELECT active FROM custom_emojis WHERE id = ?', [req.params.id]);
+        if (!row) return res.status(404).json({ error: 'Смайл не найден' });
+        await db.run('UPDATE custom_emojis SET active = ? WHERE id = ?', [row.active ? 0 : 1, req.params.id]);
+        res.json({ success: true, active: !row.active });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось изменить смайл' });
+    }
+});
+
+app.delete('/api/admin/custom-emojis/:id', requireAdmin, async (req, res) => {
+    try {
+        const row = await db.get('SELECT filename FROM custom_emojis WHERE id = ?', [req.params.id]);
+        if (!row) return res.status(404).json({ error: 'Смайл не найден' });
+        await db.run('DELETE FROM user_custom_emojis WHERE custom_emoji_id = ?', [req.params.id]);
+        await db.run('DELETE FROM custom_emojis WHERE id = ?', [req.params.id]);
+        const filePath = path.join(CUSTOM_EMOJI_DIR, row.filename);
+        fs.unlink(filePath, () => {});
+        res.json({ success: true });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось удалить смайл' });
+    }
+});
+
+// ---- Пользователь: магазин, покупка, список своих смайлов ----
+
+// Публичный каталог (без логина) — нужен для рендера ":name:" в сообщениях
+// комнат у всех, включая гостей, независимо от того, куплен ли смайл у них.
+app.get('/api/custom-emojis/catalog', async (req, res) => {
+    try {
+        const rows = await db.all('SELECT * FROM custom_emojis WHERE active = 1');
+        res.json(rows.map(r => customEmojiDto(r)));
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось загрузить смайлы' });
+    }
+});
+
+app.get('/api/custom-emojis/shop', async (req, res) => {
+    const userId = req.session.user?.id;
+    if (!userId) return res.status(401).json({ error: 'Нужно войти' });
+    try {
+        const rows = await db.all('SELECT * FROM custom_emojis WHERE active = 1 ORDER BY id ASC');
+        const owned = new Set(
+            (await db.all('SELECT custom_emoji_id FROM user_custom_emojis WHERE user_id = ?', [userId]))
+                .map(r => r.custom_emoji_id)
+        );
+        const pointsRow = await db.get('SELECT points FROM user_points WHERE user_id = ?', [userId]);
+        res.json({
+            points: pointsRow?.points || 0,
+            items: rows.map(r => customEmojiDto(r, owned)),
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось загрузить магазин смайлов' });
+    }
+});
+
+app.post('/api/custom-emojis/:id/buy', async (req, res) => {
+    const userId = req.session.user?.id;
+    if (!userId) return res.status(401).json({ error: 'Нужно войти' });
+    try {
+        const emoji = await db.get('SELECT * FROM custom_emojis WHERE id = ? AND active = 1', [req.params.id]);
+        if (!emoji) return res.status(404).json({ error: 'Смайл не найден' });
+
+        const owned = await db.get(
+            'SELECT 1 AS x FROM user_custom_emojis WHERE user_id = ? AND custom_emoji_id = ?',
+            [userId, emoji.id]
+        );
+        if (owned) return res.status(409).json({ error: 'Этот смайл уже куплен' });
+
+        const pointsRow = await db.get('SELECT points FROM user_points WHERE user_id = ?', [userId]);
+        const have = pointsRow?.points || 0;
+        if (have < emoji.price) {
+            return res.status(402).json({ error: `Не хватает очков: нужно ${emoji.price}, у тебя ${have}` });
+        }
+
+        await db.run(
+            'INSERT INTO user_points (user_id, points) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET points = points + ?',
+            [userId, -emoji.price, -emoji.price]
+        );
+        await db.run(
+            'INSERT INTO user_custom_emojis (user_id, custom_emoji_id, bought_at) VALUES (?, ?, ?)',
+            [userId, emoji.id, new Date().toISOString()]
+        );
+
+        const totalRow = await db.get('SELECT points FROM user_points WHERE user_id = ?', [userId]);
+        res.json({ success: true, emoji: customEmojiDto(emoji), total: totalRow?.points || 0 });
+    } catch (error) {
+        if (String(error.message || '').includes('UNIQUE')) {
+            return res.status(409).json({ error: 'Этот смайл уже куплен' });
+        }
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось купить смайл' });
+    }
+});
+
+// Список своих купленных кастомных смайлов — для пикера в комнатах (room.html)
+app.get('/api/custom-emojis/mine', async (req, res) => {
+    const userId = req.session.user?.id;
+    if (!userId) return res.status(401).json({ error: 'Нужно войти' });
+    try {
+        const rows = await db.all(`
+            SELECT ce.* FROM custom_emojis ce
+            JOIN user_custom_emojis uce ON uce.custom_emoji_id = ce.id
+            WHERE uce.user_id = ? AND ce.active = 1
+            ORDER BY ce.name ASC
+        `, [userId]);
+        res.json(rows.map(r => customEmojiDto(r)));
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Не удалось загрузить твои смайлы' });
+    }
+});
+
+// ============================================================
 // ПРИВЯЗКА TELEGRAM
 // ============================================================
 app.post('/api/telegram/link-code', async (req, res) => {
@@ -2190,6 +2719,8 @@ async function startServer() {
             );
         `);
 
+        await fixSecretCodesSchemaIfNeeded();
+
         // Миграции колонок для уже существующих баз
         await addColumnIfNotExists('users', 'is_banned', 'INTEGER DEFAULT 0');
         await addColumnIfNotExists('users', 'ban_reason', 'TEXT');
@@ -2206,9 +2737,16 @@ async function startServer() {
         await addColumnIfNotExists('users', 'last_seen', 'TEXT');
         await addColumnIfNotExists('users', 'terms_accepted_at', 'TEXT');
         await addColumnIfNotExists('users', 'terms_version', 'TEXT');
+        await addColumnIfNotExists('users', 'created_at', 'TEXT');
+        // Бэкфилл: у пользователей, созданных до этой миграции, created_at был NULL,
+        // из-за чего ачивки «Бурмалдун»/«Бурмалдеец» (возраст аккаунта) никому не выдавались.
+        // Проставляем текущую дату — это не идеально (настоящая дата регистрации потеряна),
+        // но дальше возраст аккаунта будет считаться корректно для всех новых пользователей.
+        await db.run(`UPDATE users SET created_at = ? WHERE created_at IS NULL`, [new Date().toISOString()]);
         await addColumnIfNotExists('bot_notifications', 'target_chat_id', 'TEXT');
         await addColumnIfNotExists('submissions', 'final_filename', 'TEXT');
 
+        await initAchievements(db); // таблицы достижений, очков и эмодзи
         await initRooms(db); // таблицы комнат, жалоб и мута
         await initMailAuth(db);
         await initGoogleAuth(db); // Google identity and optional password migration
