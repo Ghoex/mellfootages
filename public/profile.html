@@ -3,7 +3,6 @@
 
 <head>
     <meta charset="UTF-8">
-    <link rel="icon" href="/favicon.ico" sizes="96x96">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profile — Mell Footage</title>
     <style>
@@ -209,6 +208,18 @@
             font-size: .75rem; font-weight: 800; white-space: nowrap;
         }
 
+        .achievements-list {
+            display: flex; flex-wrap: wrap; gap: 8px;
+        }
+        .achievement-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 12px; border-radius: 999px;
+            background: color-mix(in srgb, Canvas 92%, transparent);
+            border: 1.5px solid #7ec384; cursor: default;
+        }
+        .achievement-icon { font-size: 1.05rem; line-height: 1; }
+        .achievement-name { font-size: .8rem; font-weight: 800; white-space: nowrap; }
+
         .role-badge {
             display: inline-flex; align-items: center;
             padding: 5px 10px; border-radius: 999px;
@@ -261,11 +272,17 @@
 
         /* ---------- SECTIONS ---------- */
 
-        .section { display: flex; flex-direction: column; gap: 14px; }
+        .section {
+            display: flex; flex-direction: column; gap: 14px;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 22px 24px;
+            box-shadow: var(--shadow); backdrop-filter: blur(10px);
+        }
 
         .section-header {
             display: flex; align-items: end;
             justify-content: space-between; gap: 15px;
+            padding-bottom: 10px; border-bottom: 1px solid var(--border);
         }
 
         .section-header h3 { font-size: 1.15rem; font-weight: 800; }
@@ -337,6 +354,62 @@
             font-size: .9rem; color: var(--text);
             display: flex; align-items: center; gap: 6px;
         }
+
+        /* ---------- POINTS / EMOJI SHOP ---------- */
+
+        .inline-input {
+            background: var(--surface-strong); border: 1px solid var(--border);
+            border-radius: 10px; padding: 10px 13px; color: var(--text);
+            font-size: .92rem; outline: none; transition: border-color .2s;
+        }
+        .inline-input:focus { border-color: var(--primary); }
+        .inline-input::placeholder { color: var(--muted); }
+
+        .subsection {
+            display: flex; flex-direction: column; gap: 10px;
+            padding-top: 16px; margin-top: 2px; border-top: 1px solid var(--border);
+        }
+        .section > .subsection:first-child { padding-top: 0; margin-top: 0; border-top: none; }
+
+        .subsection-header {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .subsection-header h4 { margin: 0; font-size: 1rem; font-weight: 800; }
+        .subsection-header span { font-size: .82rem; color: var(--muted); }
+
+        .code-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .code-row .inline-input { flex: 1; min-width: 180px; }
+
+        .emoji-shop-grid {
+            display: flex; flex-wrap: wrap; gap: 10px;
+        }
+        .emoji-shop-grid .btn-save {
+            padding: 9px 14px; font-size: 1.05rem; border-radius: 12px;
+        }
+
+        .custom-emoji-grid {
+            display: flex; flex-wrap: wrap; gap: 10px;
+        }
+        .custom-emoji-item {
+            display: flex; flex-direction: column; align-items: center; gap: 6px;
+            padding: 10px; border-radius: 14px; width: 86px;
+            background: var(--surface-strong); border: 1px solid var(--border);
+        }
+        .custom-emoji-item img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; }
+        .custom-emoji-item .ce-name { font-size: .7rem; color: var(--muted); text-align: center; word-break: break-all; }
+        .custom-emoji-item button {
+            width: 100%; padding: 5px 0; border-radius: 8px; border: none;
+            font-size: .72rem; font-weight: 700; cursor: pointer;
+        }
+        .custom-emoji-item button.owned { background: transparent; color: var(--muted); cursor: default; }
+
+        .btn-outline {
+            align-self: flex-start; padding: 9px 14px; border-radius: 10px;
+            border: 1px solid var(--border); background: transparent;
+            color: var(--text); cursor: pointer; font-size: .85rem; font-weight: 600;
+            transition: .2s;
+        }
+        .btn-outline:hover { border-color: var(--primary); color: var(--primary-dark); }
 
         .btn-create {
             align-self: flex-start; background: var(--primary); color: #fff;
@@ -519,6 +592,7 @@
             #settings-btn { display: none }
             .page { width: min(100% - 18px, 1040px); padding-top: 18px }
             .profile-card { align-items: flex-start; flex-wrap: wrap; padding: 19px; gap: 15px; }
+            .section { padding: 18px 16px; }
             .avatar { width: 72px; height: 72px; flex-basis: 72px; font-size: 1.7rem }
             .profile-name-row h2 { font-size: 1.35rem }
             .logout-btn { margin-left: auto; }
@@ -1004,6 +1078,15 @@
 
                    </div>
 
+                   <!-- ACHIEVEMENTS -->
+                   <div class="section" id="achievements-section">
+                        <div class="section-header">
+                            <h3>Достижения</h3>
+                            <span id="ach-count"></span>
+                        </div>
+                        <div id="ach-list" class="achievements-list"></div>
+                   </div>
+
                    <!-- POINTS / SECRET CODE / EMOJI SHOP -->
                    <div class="section" id="points-section">
                         <div class="section-header">
@@ -1011,19 +1094,31 @@
                             <span id="points-value">—</span>
                         </div>
 
-                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                            <input type="text" id="secret-code-input" maxlength="64" placeholder="Секретный код"
-                                   style="flex:1;min-width:180px;padding:10px 12px;border-radius:10px;border:1px solid #dce3da;font:inherit;">
-                            <button class="btn-save" onclick="redeemSecretCode()" style="white-space:nowrap;">Активировать</button>
+                        <div class="subsection">
+                            <div class="code-row">
+                                <input type="text" id="secret-code-input" class="inline-input" maxlength="64" placeholder="Секретный код">
+                                <button class="btn-save" onclick="redeemSecretCode()" style="white-space:nowrap;">Активировать</button>
+                            </div>
+                            <p id="secret-code-msg" style="margin:0;font-size:.86rem;color:var(--muted);"></p>
                         </div>
-                        <p id="secret-code-msg" style="margin:0;font-size:.86rem;color:var(--muted);"></p>
 
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
-                            <h4 style="margin:0;font-size:1rem;">Эмодзи для комнат</h4>
-                            <span id="emoji-owned" style="font-size:.82rem;color:var(--muted);"></span>
+                        <div class="subsection">
+                            <div class="subsection-header">
+                                <h4>Эмодзи для комнат</h4>
+                                <span id="emoji-owned"></span>
+                            </div>
+                            <div id="emoji-shop" class="emoji-shop-grid"></div>
+                            <button class="btn-outline" onclick="selectEmoji('')">Убрать эмодзи из ника</button>
                         </div>
-                        <div id="emoji-shop" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
-                        <button class="btn-small" onclick="selectEmoji('')" style="align-self:flex-start;margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid #dce3da;background:transparent;cursor:pointer;">Убрать эмодзи из ника</button>
+
+                        <div class="subsection">
+                            <div class="subsection-header">
+                                <h4>Кастомные смайлы для комнат</h4>
+                                <span id="custom-emoji-owned"></span>
+                            </div>
+                            <p style="margin:0;font-size:.82rem;color:var(--muted);">Купленные смайлы можно вставлять в сообщения в комнатах через кнопку 😀 в чате.</p>
+                            <div id="custom-emoji-shop" class="custom-emoji-grid"></div>
+                        </div>
                    </div>
 
                    <!-- COLLECTIONS -->
@@ -1105,6 +1200,22 @@
                 });
 
                 document.getElementById('prof-role').textContent = prof.role || 'user';
+
+                // achievements
+                const achList = Array.isArray(prof.achievements) ? prof.achievements : [];
+                const achEl = document.getElementById('ach-list');
+                const achCountEl = document.getElementById('ach-count');
+                if (achEl) {
+                    achCountEl.textContent = achList.length ? String(achList.length) : '';
+                    achEl.innerHTML = achList.length
+                        ? achList.map(a => `
+                            <span class="achievement-badge" style="border-color:${escapeHtml(a.color || '#7ec384')};" title="${escapeHtml(a.description || '')}">
+                                <span class="achievement-icon">${escapeHtml(a.icon || '🏅')}</span>
+                                <span class="achievement-name" style="color:${escapeHtml(a.color || '#7ec384')};">${escapeHtml(a.name)}</span>
+                            </span>
+                        `).join('')
+                        : `<p class="empty-msg" style="margin:0;">Пока нет ни одного достижения</p>`;
+                }
 
                 const collections = Array.isArray(prof.collections) ? prof.collections : [];
                 document.getElementById('col-count').textContent = `${collections.length} ${t('pieces')}`;
@@ -1536,10 +1647,54 @@
         async function loadPoints() {
             try {
                 const r = await fetch('/api/emoji/shop', { credentials: 'same-origin' });
+                if (r.ok) renderPoints(await r.json());
+            } catch (e) { /* ignore */ }
+            loadCustomEmojiShop();
+        }
+
+        async function loadCustomEmojiShop() {
+            try {
+                const r = await fetch('/api/custom-emojis/shop', { credentials: 'same-origin' });
                 if (!r.ok) return;
                 const data = await r.json();
-                renderPoints(data);
+                renderCustomEmojiShop(data);
             } catch (e) { /* ignore */ }
+        }
+
+        function renderCustomEmojiShop(data) {
+            const owned = document.getElementById('custom-emoji-owned');
+            const items = data.items || [];
+            const ownedCount = items.filter(i => i.owned).length;
+            if (owned) owned.textContent = items.length ? (ownedCount + ' из ' + items.length + ' куплено') : '';
+
+            const shop = document.getElementById('custom-emoji-shop');
+            if (!shop) return;
+            if (!items.length) {
+                shop.innerHTML = '<p class="empty-msg" style="margin:0;">Пока нет ни одного кастомного смайла</p>';
+                return;
+            }
+            shop.innerHTML = items.map(item => `
+                <div class="custom-emoji-item">
+                    <img src="${item.url}" alt="${escapeHtml(item.name)}">
+                    <span class="ce-name">:${escapeHtml(item.name)}:</span>
+                    ${item.owned
+                        ? `<button class="owned" disabled>Куплен</button>`
+                        : `<button class="btn-save" onclick="buyCustomEmoji(${item.id})">${item.price}</button>`
+                    }
+                </div>
+            `).join('');
+        }
+
+        async function buyCustomEmoji(id) {
+            const msg = document.getElementById('secret-code-msg');
+            try {
+                const r = await fetch(`/api/custom-emojis/${id}/buy`, { method: 'POST', credentials: 'same-origin' });
+                const data = await r.json();
+                if (!r.ok) { msg.textContent = data.error || 'Не получилось'; msg.style.color = '#c0392b'; return; }
+                msg.textContent = 'Смайл куплен, осталось ' + data.total + ' очков';
+                msg.style.color = '#2f7d4f';
+                loadPoints();
+            } catch (e) { msg.textContent = 'Ошибка сети'; msg.style.color = '#c0392b'; }
         }
 
         function renderPoints(data) {

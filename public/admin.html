@@ -8,7 +8,6 @@
 
 <head>
     <meta charset="UTF-8">
-    <link rel="icon" href="/favicon.ico" sizes="96x96">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Запрещаем браузеру и прокси кэшировать эту страницу, чтобы после logout
          содержимое админки не всплывало из кэша/истории (bfcache) -->
@@ -934,6 +933,120 @@
             </div>
             <p style="color: var(--text-muted); font-size: 12px;" id="tagsHint"></p>
         </section>
+        <!-- ACHIEVEMENTS RECHECK -->
+        <section class="section" id="achievementsRecheckSection">
+            <div class="section-header">
+                <h2>Достижения — пересчёт</h2>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 12px;">
+                Автоматическая проверка достижений срабатывает только в момент события (лайк, сообщение, коллекция, логин).
+                Если у пользователей уже выполнены условия по старым данным — нажми, чтобы выдать всё задним числом.
+            </p>
+            <button class="btn btn-success" onclick="recheckAllAchievements()">Пересчитать достижения всем пользователям</button>
+            <p id="achievementsRecheckResult" style="margin-top: 10px; font-size: 13px; color: var(--text-secondary);"></p>
+        </section>
+
+        <!-- SECRET CODES SECTION -->
+        <section class="section" id="codesSection">
+            <div class="section-header">
+                <h2>Секретные коды</h2>
+            </div>
+
+            <div id="codeCreateForm" style="display:none; margin-bottom: 20px;">
+                <div class="grid grid-2" style="margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Код</label>
+                        <input type="text" id="newCodeValue" placeholder="Например: MELLFOOTAGE2026" maxlength="64">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Очки за активацию</label>
+                        <input type="number" id="newCodePoints" placeholder="10" min="1">
+                    </div>
+                </div>
+                <div class="grid grid-2" style="margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Лимит активаций (0 = без лимита)</label>
+                        <input type="number" id="newCodeMaxUses" placeholder="0" min="0" value="0">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Заметка (опционально)</label>
+                        <input type="text" id="newCodeNote" placeholder="Для чего этот код" maxlength="200">
+                    </div>
+                </div>
+                <button class="btn btn-success" style="width: 100%;" onclick="createCode()">Создать код</button>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Код</th>
+                            <th>Очки</th>
+                            <th>Использован</th>
+                            <th>Статус</th>
+                            <th>Заметка</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="codesTable">
+                        <tr><td colspan="6" class="empty-state"><span class="loading"></span> Загрузка...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- CUSTOM EMOJIS SECTION -->
+        <section class="section" id="customEmojisSection">
+            <div class="section-header">
+                <h2>Кастомные смайлы для комнат</h2>
+            </div>
+
+            <div id="emojiCreateForm" style="display:none; margin-bottom: 20px;">
+                <div class="grid grid-2" style="margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Название (латиница/цифры/_, 2–24)</label>
+                        <input type="text" id="newEmojiName" placeholder="pepe_dance" maxlength="24">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Цена в очках</label>
+                        <input type="number" id="newEmojiPrice" placeholder="20" min="1">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Файл (png / jpg / webp / gif, до 2 МБ)</label>
+                    <div class="file-input-wrapper">
+                        <label for="newEmojiFile" class="file-input-label">
+                            <span><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span>
+                            <span id="newEmojiFileLabel">Выберите картинку или гифку</span>
+                        </label>
+                        <input type="file" id="newEmojiFile" accept=".png,.jpg,.jpeg,.webp,.gif">
+                    </div>
+                </div>
+                <img id="newEmojiPreview" style="display:none;width:48px;height:48px;object-fit:contain;border-radius:8px;background:#0003;margin-bottom:12px;">
+                <button class="btn btn-success" style="width: 100%;" onclick="createCustomEmoji()">Загрузить смайл</button>
+                <p id="emojiCreateError" class="error" style="color: var(--danger); margin-top: 8px;"></p>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Превью</th>
+                            <th>Название</th>
+                            <th>Цена</th>
+                            <th>Куплен раз</th>
+                            <th>Статус</th>
+                            <th>Загрузил</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="customEmojisTable">
+                        <tr><td colspan="7" class="empty-state"><span class="loading"></span> Загрузка...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
         <section class="section">
             <div class="section-header">
                 <h2>Жалобы <span class="badge" id="reportsBadge" style="display:none;"></span></h2>
@@ -1026,6 +1139,31 @@
             <input type="hidden" id="userTagsUserId">
             <div class="modal-footer">
                 <button class="btn btn-danger" style="background: #555;" onclick="closeUserTagsModal()">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Achievements Modal -->
+    <div class="modal" id="userAchievementsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Достижения пользователя</h2>
+                <p style="color: var(--text-secondary); margin-top: 8px;" id="userAchievementsUsername"></p>
+            </div>
+
+            <div class="tag-catalog-list" id="userAchievementsCurrentList">
+                <span style="color: var(--text-muted); font-size: 13px;">Загрузка...</span>
+            </div>
+
+            <div class="tag-assign-row">
+                <select id="userAchievementsSelect"></select>
+                <button class="btn btn-success btn-sm" onclick="assignSelectedAchievement()">Выдать</button>
+            </div>
+            <p style="color: var(--text-muted); font-size: 12px;">Вручную можно выдать только достижения, помеченные как неавтоматические (например, «Легенда»). Остальные начисляются системой.</p>
+
+            <input type="hidden" id="userAchievementsUserId">
+            <div class="modal-footer">
+                <button class="btn btn-danger" style="background: #555;" onclick="closeUserAchievementsModal()">Закрыть</button>
             </div>
         </div>
     </div>
@@ -1417,6 +1555,8 @@
                     if (canGrantTags) {
                         actions += `<button class="btn btn-sm btn-primary" onclick="openUserTagsModal(${user.id}, '${escapeJsAttr(user.username)}')">Теги</button>`;
                     }
+
+                    actions += `<button class="btn btn-sm btn-primary" onclick="openUserAchievementsModal(${user.id}, '${escapeJsAttr(user.username)}')">Ачивки</button>`;
 
                     if (canVerify) {
                         if (user.is_verified) {
@@ -1856,6 +1996,329 @@
                 alert(error.message);
             }
         }
+
+        // ---- Достижения конкретного пользователя (модалка) ----
+
+        window._achievementsCatalog = [];
+
+        async function openUserAchievementsModal(userId, username) {
+            document.getElementById('userAchievementsUserId').value = userId;
+            document.getElementById('userAchievementsUsername').textContent = 'Пользователь: ' + username;
+            document.getElementById('userAchievementsModal').classList.add('open');
+            await loadUserAchievementsModal();
+        }
+
+        function closeUserAchievementsModal() {
+            document.getElementById('userAchievementsModal').classList.remove('open');
+        }
+
+        async function loadUserAchievementsModal() {
+            const userId = document.getElementById('userAchievementsUserId').value;
+            const currentList = document.getElementById('userAchievementsCurrentList');
+            const select = document.getElementById('userAchievementsSelect');
+
+            currentList.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">Загрузка...</span>';
+
+            try {
+                const [userAchievements, catalog] = await Promise.all([
+                    api(`/api/admin/users/${userId}/achievements`),
+                    window._achievementsCatalog.length ? Promise.resolve(window._achievementsCatalog) : api('/api/achievements/catalog')
+                ]);
+                window._achievementsCatalog = catalog;
+
+                if (!userAchievements.length) {
+                    currentList.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">У пользователя пока нет достижений</span>';
+                } else {
+                    currentList.innerHTML = userAchievements.map(a => {
+                        const def = catalog.find(c => c.id === a.id);
+                        const canRevoke = !def || !def.auto; // автоматические достижения снимать вручную не предлагаем
+                        return `
+                        <span class="tag-catalog-item" style="${tagColorStyle(a.color)}">
+                            ${a.icon ? escapeHtml(a.icon) + ' ' : ''}${escapeHtml(a.name)}
+                            ${canRevoke ? `<button onclick="removeUserAchievement('${a.id}')" title="Снять достижение">✕</button>` : ''}
+                        </span>
+                    `;
+                    }).join('');
+                }
+
+                const assignedIds = new Set(userAchievements.map(a => a.id));
+                const available = catalog.filter(a => !a.auto && !assignedIds.has(a.id));
+
+                if (!available.length) {
+                    select.innerHTML = '<option value="">Нет доступных для ручной выдачи</option>';
+                    select.disabled = true;
+                } else {
+                    select.disabled = false;
+                    select.innerHTML = available.map(a =>
+                        `<option value="${a.id}">${escapeHtml((a.icon ? a.icon + ' ' : '') + a.name)}</option>`
+                    ).join('');
+                }
+            } catch (error) {
+                currentList.innerHTML = `<span style="color: var(--danger); font-size: 13px;">${escapeHtml(error.message)}</span>`;
+            }
+        }
+
+        async function assignSelectedAchievement() {
+            const userId = document.getElementById('userAchievementsUserId').value;
+            const select = document.getElementById('userAchievementsSelect');
+            const achievementId = select.value;
+
+            if (!achievementId) return;
+
+            try {
+                await api(`/api/admin/users/${userId}/achievements`, {
+                    method: 'POST',
+                    body: JSON.stringify({ achievement_id: achievementId })
+                });
+                await loadUserAchievementsModal();
+                await loadUsers();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        async function removeUserAchievement(achievementId) {
+            const userId = document.getElementById('userAchievementsUserId').value;
+            try {
+                await api(`/api/admin/users/${userId}/achievements/${achievementId}`, { method: 'DELETE' });
+                await loadUserAchievementsModal();
+                await loadUsers();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+        async function recheckAllAchievements() {
+            const result = document.getElementById('achievementsRecheckResult');
+            result.textContent = 'Проверяю всех пользователей...';
+            try {
+                const data = await api('/api/admin/achievements/recheck-all', { method: 'POST' });
+                let msg = `Готово: проверено ${data.usersChecked} пользователей, выдано ${data.totalGranted} новых достижений.`;
+                if (data.errors && data.errors.length) {
+                    msg += ` Ошибки у ${data.errors.length} пользователей: ` +
+                        data.errors.map(e => `#${e.user_id} (${e.error})`).join(', ');
+                }
+                result.textContent = msg;
+            } catch (error) {
+                result.textContent = 'Ошибка: ' + error.message;
+            }
+        }
+
+        function renderCodesTable(codes) {
+            const tbody = document.getElementById('codesTable');
+            if (!codes.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Кодов пока нет</td></tr>';
+                return;
+            }
+            const isAdmin = window.currentUserRole === 'admin';
+            tbody.innerHTML = codes.map(c => {
+                const usage = (c.max_uses != null) ? `${c.uses} / ${c.max_uses}` : `${c.uses} / ∞`;
+                const statusHtml = c.active
+                    ? '<span class="status active">Активен</span>'
+                    : '<span class="status banned">Выключен</span>';
+                let actions = '';
+                if (isAdmin) {
+                    actions += `<button class="btn btn-sm" style="background:#555;color:#fff;" onclick="toggleCode('${escapeJsAttr(c.code)}')">${c.active ? 'Выключить' : 'Включить'}</button>`;
+                    actions += `<button class="btn btn-sm btn-danger" onclick="deleteCode('${escapeJsAttr(c.code)}')">Удалить</button>`;
+                } else {
+                    actions = '<span style="color: var(--text-muted); font-size: 12px;">Нет доступа</span>';
+                }
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(c.code)}</strong></td>
+                        <td>${c.points}</td>
+                        <td>${usage}</td>
+                        <td>${statusHtml}</td>
+                        <td>${c.note ? escapeHtml(c.note) : '—'}</td>
+                        <td><div class="actions">${actions}</div></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadCodes() {
+            const createForm = document.getElementById('codeCreateForm');
+            const isAdmin = window.currentUserRole === 'admin';
+            createForm.style.display = isAdmin ? 'block' : 'none';
+            try {
+                const codes = await api('/api/admin/codes');
+                renderCodesTable(codes);
+            } catch (error) {
+                document.getElementById('codesTable').innerHTML =
+                    `<tr><td colspan="6" class="empty-state">${escapeHtml(error.message)}</td></tr>`;
+            }
+        }
+
+        async function createCode() {
+            const code = document.getElementById('newCodeValue').value.trim();
+            const points = Number(document.getElementById('newCodePoints').value);
+            const maxUses = document.getElementById('newCodeMaxUses').value;
+            const note = document.getElementById('newCodeNote').value.trim();
+
+            if (!code) return alert('Укажите код');
+            if (!Number.isInteger(points) || points <= 0) return alert('Укажите корректное число очков');
+
+            try {
+                await api('/api/admin/codes', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        code, points,
+                        max_uses: maxUses === '' ? null : Number(maxUses),
+                        note: note || null
+                    })
+                });
+                document.getElementById('newCodeValue').value = '';
+                document.getElementById('newCodePoints').value = '';
+                document.getElementById('newCodeMaxUses').value = '0';
+                document.getElementById('newCodeNote').value = '';
+                await loadCodes();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        async function toggleCode(code) {
+            try {
+                await api(`/api/admin/codes/${encodeURIComponent(code)}/toggle`, { method: 'PATCH' });
+                await loadCodes();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        async function deleteCode(code) {
+            if (!confirm('Удалить этот код? Это действие необратимо.')) return;
+            try {
+                await api(`/api/admin/codes/${encodeURIComponent(code)}`, { method: 'DELETE' });
+                await loadCodes();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        document.getElementById('newEmojiFile')?.addEventListener('change', function () {
+            const file = this.files[0];
+            const label = document.getElementById('newEmojiFileLabel');
+            const preview = document.getElementById('newEmojiPreview');
+            if (!file) {
+                label.textContent = 'Выберите картинку или гифку';
+                preview.style.display = 'none';
+                preview.removeAttribute('src');
+                return;
+            }
+            label.textContent = file.name;
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = 'inline-block';
+        });
+
+        function renderCustomEmojisTable(items) {
+            const tbody = document.getElementById('customEmojisTable');
+            if (!items.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Смайлов пока нет</td></tr>';
+                return;
+            }
+            const isAdmin = window.currentUserRole === 'admin';
+            tbody.innerHTML = items.map(e => {
+                const statusHtml = e.active
+                    ? '<span class="status active">Активен</span>'
+                    : '<span class="status banned">Выключен</span>';
+                let actions = '';
+                if (isAdmin) {
+                    actions += `<button class="btn btn-sm" style="background:#555;color:#fff;" onclick="toggleCustomEmoji(${e.id})">${e.active ? 'Выключить' : 'Включить'}</button>`;
+                    actions += `<button class="btn btn-sm btn-danger" onclick="deleteCustomEmoji(${e.id})">Удалить</button>`;
+                } else {
+                    actions = '<span style="color: var(--text-muted); font-size: 12px;">Нет доступа</span>';
+                }
+                return `
+                    <tr>
+                        <td><img src="${e.url}" alt="${escapeHtml(e.name)}" style="width:32px;height:32px;object-fit:contain;border-radius:6px;background:#0003;"></td>
+                        <td>:${escapeHtml(e.name)}:</td>
+                        <td>${e.price}</td>
+                        <td>${e.bought_count ?? 0}</td>
+                        <td>${statusHtml}</td>
+                        <td>${e.uploaded_by_name ? escapeHtml(e.uploaded_by_name) : '—'}</td>
+                        <td><div class="actions">${actions}</div></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadCustomEmojis() {
+            const createForm = document.getElementById('emojiCreateForm');
+            const isAdmin = window.currentUserRole === 'admin';
+            createForm.style.display = isAdmin ? 'block' : 'none';
+            try {
+                const items = await api('/api/admin/custom-emojis');
+                renderCustomEmojisTable(items);
+            } catch (error) {
+                document.getElementById('customEmojisTable').innerHTML =
+                    `<tr><td colspan="7" class="empty-state">${escapeHtml(error.message)}</td></tr>`;
+            }
+        }
+
+        async function createCustomEmoji() {
+            const name = document.getElementById('newEmojiName').value.trim();
+            const price = Number(document.getElementById('newEmojiPrice').value);
+            const fileInput = document.getElementById('newEmojiFile');
+            const errorEl = document.getElementById('emojiCreateError');
+            errorEl.textContent = '';
+
+            if (!/^[a-z0-9_]{2,24}$/i.test(name)) {
+                errorEl.textContent = 'Название: только латиница/цифры/подчёркивание, 2–24 символа';
+                return;
+            }
+            if (!Number.isInteger(price) || price <= 0) {
+                errorEl.textContent = 'Укажите корректную цену';
+                return;
+            }
+            if (!fileInput.files[0]) {
+                errorEl.textContent = 'Выберите файл';
+                return;
+            }
+
+            const form = new FormData();
+            form.append('name', name.toLowerCase());
+            form.append('price', price);
+            form.append('file', fileInput.files[0]);
+
+            try {
+                const response = await fetch('/api/admin/custom-emojis', {
+                    method: 'POST',
+                    body: form,
+                    credentials: 'same-origin'
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'Ошибка загрузки');
+
+                document.getElementById('newEmojiName').value = '';
+                document.getElementById('newEmojiPrice').value = '';
+                fileInput.value = '';
+                document.getElementById('newEmojiFileLabel').textContent = 'Выберите картинку или гифку';
+                document.getElementById('newEmojiPreview').style.display = 'none';
+                await loadCustomEmojis();
+            } catch (error) {
+                errorEl.textContent = error.message;
+            }
+        }
+
+        async function toggleCustomEmoji(id) {
+            try {
+                await api(`/api/admin/custom-emojis/${id}/toggle`, { method: 'PATCH' });
+                await loadCustomEmojis();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        async function deleteCustomEmoji(id) {
+            if (!confirm('Удалить этот смайл? Его файл тоже удалится с сервера.')) return;
+            try {
+                await api(`/api/admin/custom-emojis/${id}`, { method: 'DELETE' });
+                await loadCustomEmojis();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
         async function loadReports() {
             const tbody = document.getElementById('reportsTable');
             const badge = document.getElementById('reportsBadge');
@@ -2040,6 +2503,8 @@
                   loadCollections(),
                   loadSubmissions(),
                   loadTags(),
+                  loadCodes(),
+                  loadCustomEmojis(),
                   loadReports()   // ← добавить
               ]);
             } catch (error) {

@@ -7,8 +7,9 @@
   const ICON_STAFF = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>';
   const ICON_VERIFIED = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3 3 7-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const MUTE_OPTIONS = [[5, '5 минут'], [30, '30 минут'], [60, '1 час'], [1440, '24 часа'], [10080, '7 дней'], [43200, '30 дней']];
-  // Одинаково с сервером: @ник и #футаж — до пробела или знака препинания
-  const TOKEN_RE = /[@#][^\s#@.,!?;:()]+/g;
+  // Одинаково с сервером: @ник и #футаж — до пробела или знака препинания.
+  // Плюс :имя: — кастомный смайл (a-z0-9_, 2–24 символа, как проверяет сервер).
+  const TOKEN_RE = /[@#][^\s#@.,!?;:()]+|:[a-z0-9_]{2,24}:/gi;
 
   const $ = (id) => document.getElementById(id);
   const rankOf = (role) => RANK[role] || 0;
@@ -88,6 +89,10 @@
           alert(e.message);
         }
       });
+    }
+    if (me) {
+      setShown('emoji-shop-section', true);
+      loadEmojiShop();
     }
     loadRooms();
 
@@ -240,9 +245,77 @@
     }
   }
 
+  // ---------- Магазин кастомных смайлов ----------
+
+  async function loadEmojiShop() {
+    const grid = $('custom-emoji-shop-grid');
+    const status = $('emoji-shop-status');
+    const pointsEl = $('shop-points');
+    grid.textContent = '';
+    try {
+      const data = await api('/api/custom-emojis/shop');
+      setText(pointsEl, (data.points || 0) + ' очков');
+      const items = data.items || [];
+      if (!items.length) {
+        setText(status, 'Пока нет кастомных смайлов в продаже');
+        return;
+      }
+      setText(status, '');
+      items.forEach((item) => {
+        const cell = document.createElement('div');
+        cell.className = 'emoji-shop-item';
+
+        const img = document.createElement('img');
+        img.className = 'emoji-shop-img';
+        img.src = item.url;
+        img.alt = item.name;
+
+        const name = document.createElement('span');
+        name.className = 'emoji-shop-name';
+        name.textContent = ':' + item.name + ':';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn' + (item.owned ? ' ghost' : '');
+        btn.textContent = item.owned ? 'Куплен' : String(item.price);
+        if (item.owned) {
+          btn.disabled = true;
+        } else {
+          btn.addEventListener('click', () => buyCustomEmoji(item.id));
+        }
+
+        cell.append(img, name, btn);
+        grid.appendChild(cell);
+      });
+    } catch (e) {
+      setText(status, e.message, true);
+    }
+  }
+
+  async function buyCustomEmoji(id) {
+    try {
+      await api(`/api/custom-emojis/${id}/buy`, 'POST');
+      loadEmojiShop();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
   // ---------- Комната ----------
 
   const state = { me: null, roomId: null, es: null, seen: new Set(), current: null, footageTimer: null };
+  let customEmojiMap = new Map(); // имя (без двоеточий) -> url картинки, для рендера :name: в сообщениях
+
+  // Публичный каталог активных кастомных смайлов — нужен всем, включая гостей,
+  // чтобы отрисовать уже присланные ":name:" картинками, а не текстом.
+  async function loadCustomEmojiCatalog() {
+    try {
+      const items = await api('/api/custom-emojis/catalog');
+      customEmojiMap = new Map(items.map((e) => [String(e.name).toLowerCase(), e.url]));
+    } catch (_) {
+      customEmojiMap = new Map();
+    }
+  }
 
   async function initRoom(me) {
     state.me = me;
@@ -260,6 +333,8 @@
     $('room-title').textContent = room.name;
     $('room-desc').textContent = room.description;
     document.title = room.name + ' · Комнаты';
+
+    await loadCustomEmojiCatalog();
 
     setShown('guest-note', !me);
     bindRoomEvents();
@@ -322,30 +397,53 @@
     if (nearBottom) box.scrollTop = box.scrollHeight;
   }
 
-  // Текст сообщения: @ник и #футаж становятся ссылками, остальное — обычный текст
+  // Текст сообщения: @ник и #футаж становятся ссылками, :name: — купленным
+  // кастомным смайлом (картинкой), остальное — обычный текст
   function renderBody(el, m) {
     const src = m.text || '';
     const mentions = new Set((m.mentions || []).map((n) => n.toLowerCase()));
     const footages = new Map((m.footages || []).map((f) => [f.token, f]));
-    const re = new RegExp(TOKEN_RE.source, 'g');
+    const re = new RegExp(TOKEN_RE.source, 'gi');
     let last = 0;
     let match;
     while ((match = re.exec(src))) {
       if (match.index > last) el.appendChild(document.createTextNode(src.slice(last, match.index)));
       const tok = match[0];
-      const key = tok.slice(1).toLowerCase();
-      if (tok[0] === '@' && mentions.has(key)) {
-        const a = document.createElement('a');
-        a.className = 'mention';
-        a.href = '/user/' + encodeURIComponent(tok.slice(1));
-        a.textContent = tok;
-        el.appendChild(a);
-      } else if (tok[0] === '#' && footages.has(key)) {
-        const a = document.createElement('a');
-        a.className = 'footage-link';
-        a.href = footages.get(key).url;
-        a.textContent = tok;
-        el.appendChild(a);
+      if (tok[0] === '@') {
+        const key = tok.slice(1).toLowerCase();
+        if (mentions.has(key)) {
+          const a = document.createElement('a');
+          a.className = 'mention';
+          a.href = '/user/' + encodeURIComponent(tok.slice(1));
+          a.textContent = tok;
+          el.appendChild(a);
+        } else {
+          el.appendChild(document.createTextNode(tok));
+        }
+      } else if (tok[0] === '#') {
+        const key = tok.slice(1).toLowerCase();
+        if (footages.has(key)) {
+          const a = document.createElement('a');
+          a.className = 'footage-link';
+          a.href = footages.get(key).url;
+          a.textContent = tok;
+          el.appendChild(a);
+        } else {
+          el.appendChild(document.createTextNode(tok));
+        }
+      } else if (tok[0] === ':') {
+        const name = tok.slice(1, -1).toLowerCase();
+        const url = customEmojiMap.get(name);
+        if (url) {
+          const img = document.createElement('img');
+          img.className = 'chat-emoji';
+          img.src = url;
+          img.alt = tok;
+          img.title = tok;
+          el.appendChild(img);
+        } else {
+          el.appendChild(document.createTextNode(tok));
+        }
       } else {
         el.appendChild(document.createTextNode(tok));
       }

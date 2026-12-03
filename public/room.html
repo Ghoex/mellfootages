@@ -2,14 +2,628 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <link rel="icon" href="/favicon.ico" sizes="96x96">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090a0d">
+  <meta name="color-scheme" content="dark light">
   <title>Комната</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%237c6cff'/%3E%3Cpath d='M9 7l8 5-8 5z' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/rooms.css">
     <script src="/ui.js?v=fec303e038e9"></script>
     <link rel="stylesheet" href="/ui.css?v=33a1ec0884cf">
+
+  <!--
+    Mell-тема для страницы комнаты.
+    ВАЖНО: все id и хуки сохранены (messages, composer, msg-input, footage-btn,
+    custom-emoji-btn, actions, mute-dialog, footage-dialog, report-dialog и т.д.),
+    поэтому rooms-client.js работает без изменений. Этот стиль подключается
+    ПОСЛЕ rooms.css / ui.css и перекрывает их оформление.
+  -->
+  <style>
+    /* ===== Токены (синхронизируются с настройками главной страницы) ===== */
+    :root {
+      --bg: #090a0d;
+      --surface: #111319;
+      --elev: #181b24;
+      --card: #161922;
+      --text: #f2f4f8;
+      --muted: #8c95a6;
+      --line: rgba(255, 255, 255, 0.08);
+      --accent: #7c6cff;
+      --accent-dark: #6354e0;
+      --accent-soft: rgba(124, 108, 255, 0.16);
+      --danger: #ff6363;
+      --danger-soft: rgba(255, 99, 99, 0.12);
+      --ok: #4cd47c;
+      --warn: #f0b429;
+      --card-radius: 18px;
+      --btn-radius: 9px;
+      --anim-speed: 0.3s;
+      --font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      /* старые переменные ui.css теперь указывают на новую палитру */
+      --border: var(--line);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scrollbar-width: thin; scrollbar-color: #2a2e3a transparent; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-thumb { background: #2a2e3a; border-radius: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    [hidden] { display: none !important; }
+
+    body {
+      font-family: var(--font-family);
+      background:
+        radial-gradient(1100px 500px at 50% -10%, rgba(124, 108, 255, 0.09), transparent 60%),
+        var(--bg);
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      margin: 0;
+      animation: pageIn var(--anim-speed) ease;
+    }
+    @keyframes pageIn { from { opacity: 0; } to { opacity: 1; } }
+
+    body.light-theme {
+      --bg: #f3f4f8; --surface: #ffffff; --elev: #f4f5f9; --card: #ffffff;
+      --text: #171923; --muted: #6a7285; --line: rgba(20, 24, 40, 0.1);
+      --accent-soft: rgba(124, 108, 255, 0.12);
+      --danger-soft: rgba(220, 60, 60, 0.08);
+    }
+    body.bg-flat { background: #0b0c10; }
+    body.bg-oled { background: #000; }
+    body.light-theme.bg-flat { background: #eef0f4; }
+    body.light-theme.bg-oled { background: #e7e9ee; }
+    body.anim-none * { transition: none !important; animation: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+
+    /* ===== Шапка ===== */
+    .top {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px;
+      background: rgba(12, 14, 20, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    body.light-theme .top { background: rgba(255, 255, 255, 0.92); }
+    body.glass-mode .top { backdrop-filter: blur(16px) saturate(1.2); }
+
+    .top .back {
+      width: 38px; height: 38px; flex-shrink: 0;
+      display: grid; place-items: center;
+      border: 1px solid var(--line); border-radius: 12px;
+      background: var(--elev); color: var(--text);
+      font-size: 17px; text-decoration: none;
+      transition: transform var(--anim-speed), border-color var(--anim-speed), background var(--anim-speed);
+    }
+    .top .back:hover { border-color: var(--accent); color: var(--accent); transform: translateX(-2px); }
+
+    .top-title { min-width: 0; flex: 1; }
+    .top-title h1 {
+      margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .top-title h1.is-loading {
+      color: transparent; max-width: 220px; border-radius: 8px;
+      background: linear-gradient(90deg, var(--elev) 25%, var(--accent-soft) 50%, var(--elev) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s linear infinite;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+    .top-title p {
+      margin: 2px 0 0; font-size: 12px; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ===== Чат ===== */
+    .chat {
+      max-width: 760px; margin: 0 auto;
+      padding: 14px 14px 4px;
+      display: flex; flex-direction: column;
+      min-height: calc(100vh - 130px);
+    }
+
+    .messages {
+      flex: 1 1 auto; min-height: 0;
+      display: flex; flex-direction: column; gap: 10px;
+      overflow-y: auto; overscroll-behavior: contain;
+      padding: 4px 2px 12px;
+      scroll-behavior: smooth;
+    }
+    .messages:empty::after {
+      content: 'Сообщений пока нет — напиши первым';
+      margin: auto; padding: 34px 14px; text-align: center;
+      color: var(--muted); font-size: 13px;
+      border: 1px dashed var(--line); border-radius: var(--card-radius);
+      background: var(--elev);
+      width: 100%;
+    }
+
+    /* Скин любых элементов, которые rooms-client.js добавляет в ленту.
+       !important нужен, чтобы перекрыть старые правила rooms.css типа `#messages .msg`. */
+    #messages > * {
+      background: var(--card) !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 14px !important;
+      padding: 9px 13px !important;
+      font-size: 13.5px; line-height: 1.55;
+      color: var(--text) !important;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      animation: msgIn var(--anim-speed) ease;
+      max-width: 100%;
+    }
+    #messages > *.mine, #messages .msg.mine { border-color: var(--accent-soft) !important; background: color-mix(in srgb, var(--card) 82%, var(--accent)) !important; }
+    #messages .author { color: var(--accent) !important; font-weight: 700; }
+    #messages .sys, #messages > .system { background: var(--elev) !important; color: var(--muted) !important; font-size: 12.5px; }
+    @keyframes msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+    body.anim-none #messages > * { animation: none; }
+    #messages a { color: var(--accent) !important; font-weight: 600; text-decoration: none; }
+    #messages a:hover { text-decoration: underline; }
+    #messages b, #messages strong { color: var(--accent); font-weight: 700; }
+    #messages code {
+      background: var(--elev); border: 1px solid var(--line);
+      padding: 1px 5px; border-radius: 6px; font-size: 12px;
+    }
+    .chat-emoji { height: 1.3em; width: auto; vertical-align: -0.28em; margin: 0 1px; display: inline-block; }
+
+    /* Кнопка «вниз» */
+    .mf-jump {
+      position: fixed; right: 16px; bottom: 118px; z-index: 25;
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--line); background: var(--elev); color: var(--accent);
+      display: grid; place-items: center; cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity var(--anim-speed), transform var(--anim-speed);
+    }
+    .mf-jump.show { opacity: 1; pointer-events: auto; transform: none; }
+    .mf-jump svg { width: 17px; height: 17px; }
+
+    /* ===== Замок / гость ===== */
+    .lock { margin: auto 0; padding: 10px 0 24px; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+
+    .mf-lock-card {
+      max-width: 380px; margin: 8vh auto 0;
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: var(--card-radius); padding: 26px 22px;
+      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    .mf-lock-card .stack { text-align: left; }
+    .mf-lock-icon {
+      width: 46px; height: 46px; margin: 0 auto 12px; border-radius: 14px;
+      display: grid; place-items: center;
+      background: var(--accent-soft); color: var(--accent);
+    }
+    .mf-lock-icon svg { width: 22px; height: 22px; }
+
+    .muted { color: var(--muted); font-size: 13px; margin: 0; }
+    .note {
+      margin: 10px 0 0; padding: 10px 14px;
+      background: var(--elev); border: 1px solid var(--line);
+      border-radius: 12px; font-size: 12.5px; color: var(--muted);
+    }
+    .note a { color: var(--accent); font-weight: 600; }
+
+    /* ===== Формы ===== */
+    input, select, textarea {
+      width: 100%; padding: 10px 12px;
+      border-radius: 10px; border: 1px solid var(--line);
+      background: var(--bg); color: var(--text);
+      font-size: 13.5px; font-family: inherit;
+      transition: border-color var(--anim-speed);
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.8; }
+    textarea { resize: vertical; min-height: 84px; }
+    select { cursor: pointer; }
+    option { background: var(--surface); color: var(--text); }
+
+    .btn {
+      border: 1px solid var(--line); background: var(--elev); color: var(--text);
+      padding: 9px 14px; border-radius: var(--btn-radius);
+      font-size: 12.5px; font-weight: 600; font-family: inherit;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      text-decoration: none;
+      transition: border-color var(--anim-speed), background var(--anim-speed), transform var(--anim-speed), filter var(--anim-speed);
+    }
+    .btn:hover { border-color: rgba(255, 255, 255, 0.24); }
+    body.light-theme .btn:hover { border-color: rgba(20, 24, 40, 0.28); }
+    .btn:active { transform: scale(0.97); }
+    .btn.ghost { background: transparent; }
+    .btn-accent, button[type='submit'] {
+      background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important;
+    }
+    .btn-accent:hover, button[type='submit']:hover { filter: brightness(1.08); }
+    .btn.danger { background: transparent; border-color: rgba(255, 99, 99, 0.4); color: #ff8080; }
+    .btn[disabled] { opacity: 0.55; cursor: default; }
+
+    .row-btns { display: flex; gap: 8px; }
+    .row-btns .btn { flex: 1; }
+
+    /* ===== Композер ===== */
+    .composer {
+      position: sticky; bottom: 0; z-index: 20;
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 0 12px;
+      background: linear-gradient(to top, var(--bg) 78%, transparent);
+    }
+    body.glass-mode .composer {
+      background: rgba(12, 14, 20, 0.9);
+      backdrop-filter: blur(14px);
+      margin: 0 -14px; padding: 10px 14px 12px;
+      border-top: 1px solid var(--line);
+    }
+    body.light-theme.glass-mode .composer { background: rgba(255, 255, 255, 0.9); }
+
+    #msg-input { flex: 1; min-width: 0; height: 42px; border-radius: 12px; }
+    .composer .btn.ghost {
+      width: 42px; height: 42px; flex-shrink: 0; padding: 0;
+      border-radius: 12px; font-size: 17px;
+      color: var(--muted);
+    }
+    .composer .btn.ghost:hover { color: var(--accent); border-color: var(--accent); }
+    .composer .btn[type='submit'] { height: 42px; padding: 0 16px; flex-shrink: 0; }
+
+    .mf-composer-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 0 2px 8px; margin-top: -6px;
+    }
+    .mf-hints { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mf-hints b { color: var(--accent); font-weight: 600; }
+    #char-counter { font-size: 11px; color: var(--muted); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    #char-counter.warn { color: var(--warn); }
+    #char-counter.over { color: var(--danger); }
+    @media (max-width: 620px) { .mf-hints { display: none; } }
+
+    /* ===== Статусы и ошибки ===== */
+    .error {
+      color: #ff8080; font-size: 12.5px; margin: 2px 0 0; line-height: 1.5;
+    }
+    .error:not(:empty) {
+      background: var(--danger-soft); border: 1px solid rgba(255, 99, 99, 0.3);
+      padding: 8px 12px; border-radius: 10px;
+      animation: msgIn var(--anim-speed) ease;
+    }
+    .status { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; line-height: 1.5; }
+
+    /* ===== Диалоги ===== */
+    dialog {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: var(--card-radius);
+      padding: 18px;
+      max-width: min(430px, calc(100vw - 28px));
+      width: 100%;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(3px); }
+    dialog[open] { animation: dlgIn var(--anim-speed) ease; }
+    @keyframes dlgIn { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+    .dlg-title { margin: 0 0 12px; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+
+    .item {
+      width: 100%; text-align: left;
+      border: 1px solid var(--line); background: var(--elev); color: var(--text);
+      padding: 11px 13px; border-radius: 11px;
+      font-size: 13px; font-weight: 500; font-family: inherit;
+      cursor: pointer; text-decoration: none;
+      transition: border-color var(--anim-speed), background var(--anim-speed);
+    }
+    .item:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .item.danger:hover { border-color: rgba(255, 99, 99, 0.5); background: var(--danger-soft); color: #ff8080; }
+    .item.muted { color: var(--muted); }
+
+    .item-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; max-height: 300px; overflow-y: auto; }
+    #footage-list > * {
+      border: 1px solid var(--line); background: var(--elev); color: var(--text);
+      padding: 10px 13px; border-radius: 11px; font-size: 13px;
+      cursor: pointer; transition: border-color var(--anim-speed), background var(--anim-speed);
+      animation: msgIn var(--anim-speed) ease;
+    }
+    #footage-list > *:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+    /* ===== Пикер своих смайлов ===== */
+    #custom-emoji-grid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 260px; overflow-y: auto; padding: 2px; }
+    .mf-emoji-cell {
+      width: 66px; padding: 9px 4px 7px;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      border: 1px solid var(--line); border-radius: 12px; background: var(--elev);
+      cursor: pointer; font-family: inherit; color: var(--text);
+      transition: border-color var(--anim-speed), background var(--anim-speed), transform var(--anim-speed);
+    }
+    .mf-emoji-cell:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+    .mf-emoji-cell img { width: 32px; height: 32px; object-fit: contain; }
+    .mf-emoji-cell span {
+      font-size: 0.62rem; color: var(--muted); word-break: break-all;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ===== Мелочи ===== */
+    dialog a { color: var(--accent); }
+    dialog .stack > .btn[disabled] { margin-top: 2px; }
+    .mf-fade { animation: pageIn var(--anim-speed) ease; }
+
+    @media (max-width: 560px) {
+      .chat { padding: 10px 10px 4px; min-height: calc(100vh - 118px); }
+      .top { padding: 9px 10px; }
+      .mf-jump { right: 10px; bottom: 108px; }
+      dialog { padding: 15px; }
+    }
+
+
+    /* ===== Обновлённый макет комнаты: тёмные панели + янтарный акцент ===== */
+    :root {
+      --bg: #ffffff;
+      --surface: #202020;
+      --elev: #252525;
+      --card: #202020;
+      --text: #f2a11b;
+      --muted: #bd8730;
+      --line: rgba(244, 157, 19, .58);
+      --accent: #f59a0b;
+      --accent-dark: #d77c00;
+      --accent-soft: rgba(245, 154, 11, .15);
+      --danger: #ff6868;
+      --danger-soft: rgba(255, 80, 80, .12);
+      --card-radius: 13px;
+      --btn-radius: 10px;
+    }
+    body.room-page {
+      background: #fff !important;
+      color: var(--text);
+      min-height: 100vh;
+    }
+    body.room-page .top {
+      position: relative;
+      width: min(1100px, calc(100% - 32px));
+      margin: 18px auto 12px;
+      padding: 0 2px 10px;
+      background: transparent !important;
+      border: 0;
+      backdrop-filter: none;
+    }
+    body.room-page .top .back {
+      background: #202020;
+      border: 1px solid var(--line);
+      color: var(--accent);
+    }
+    body.room-page .top-title h1 { color: #e99513; font-size: 22px; }
+    body.room-page .top-title p { color: #9b762f; }
+    body.room-page .chat {
+      width: min(440px, calc(100% - 28px));
+      max-width: none;
+      height: min(690px, calc(100dvh - 112px));
+      min-height: 420px;
+      margin: 8px max(24px, calc((100vw - 1100px) / 2)) 24px auto;
+      padding: 10px 12px 8px;
+      background: #202020;
+      border: 1px solid #a66a0b;
+      border-radius: 15px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.12);
+    }
+    body.room-page .messages {
+      gap: 9px;
+      padding: 8px 2px 12px;
+      scrollbar-color: #755018 transparent;
+    }
+    body.room-page .messages:empty::after {
+      color: #a98242;
+      border-color: rgba(245,154,11,.35);
+      background: #242424;
+    }
+    body.room-page #messages > * {
+      background: #292929 !important;
+      color: #e9a12b !important;
+      border: 1px solid rgba(245,154,11,.35) !important;
+      border-radius: 10px !important;
+    }
+    body.room-page #messages > *.mine,
+    body.room-page #messages .msg.mine {
+      background: #332a1d !important;
+      border-color: #b87912 !important;
+    }
+    body.room-page #messages .author,
+    body.room-page #messages b,
+    body.room-page #messages strong { color: #ffb12c !important; }
+    body.room-page .composer {
+      position: sticky;
+      bottom: 0;
+      margin: 0;
+      padding: 9px 0 2px;
+      background: #202020;
+      border-top: 1px solid rgba(245,154,11,.25);
+    }
+    body.room-page #msg-input {
+      height: 40px;
+      background: #292929;
+      border-color: #9b6818;
+      color: #f5b13e;
+      border-radius: 10px;
+    }
+    body.room-page #msg-input::placeholder { color: #a27a3a; }
+    body.room-page .composer .btn.ghost {
+      height: 40px; width: 40px;
+      background: #292929;
+      border: 1px solid #9b6818;
+      color: #f5a21a;
+    }
+    body.room-page .composer button[type="submit"],
+    body.room-page .btn-accent,
+    body.room-page button[type="submit"] {
+      background: #e88c08 !important;
+      border-color: #e88c08 !important;
+      color: #171717 !important;
+    }
+    body.room-page .mf-composer-foot { padding-top: 6px; }
+    body.room-page .mf-hints,
+    body.room-page #char-counter { color: #a98242; }
+    body.room-page .note,
+    body.room-page .mf-lock-card,
+    body.room-page dialog {
+      background: #202020;
+      color: #efa32a;
+      border-color: #a66a0b;
+    }
+    body.room-page input,
+    body.room-page textarea,
+    body.room-page select {
+      background: #292929;
+      color: #f4ad34;
+      border-color: #9b6818;
+    }
+    body.room-page .item,
+    body.room-page #footage-list > * {
+      background: #292929;
+      color: #efaa35;
+      border-color: rgba(245,154,11,.4);
+    }
+    body.room-page .mf-jump {
+      background: #292929;
+      border-color: #a66a0b;
+      color: #ffad24;
+    }
+    @media (min-width: 900px) {
+      body.room-page .chat { margin-top: 12px; }
+    }
+    @media (max-width: 650px) {
+      body.room-page .top { width: calc(100% - 20px); margin: 10px auto 8px; }
+      body.room-page .chat {
+        width: calc(100% - 20px);
+        height: calc(100dvh - 82px);
+        min-height: 360px;
+        margin: 8px auto 10px;
+      }
+      body.room-page .composer { gap: 6px; }
+      body.room-page .composer .btn[type="submit"] { padding: 0 10px; font-size: 12px; }
+    }
+
+
+    /* ===== PC layout: широкая рабочая область и тёмный фон ===== */
+    html { min-height:100%; background:#101114 !important; }
+    body.room-page, body.room-page.light-theme, body.room-page.bg-flat, body.room-page.bg-oled {
+      --bg:#151619 !important; --surface:#202124 !important; --elev:#292a2d !important;
+      --card:#242528 !important; --text:#f0a126 !important; --muted:#b18a4b !important;
+      --line:rgba(239,155,24,.42) !important; --accent:#f3a01c !important;
+      --accent-dark:#d7830b !important; --accent-soft:rgba(243,160,28,.18) !important;
+      background:#101114 !important;
+      background-image:radial-gradient(ellipse at 50% -25%,#29231a 0%,#17181b 48%,#101114 82%) !important;
+      background-attachment:fixed !important; color:#f0a126 !important; min-height:100vh; margin:0;
+    }
+    body.room-page .top {
+      position:relative; top:auto; z-index:5; width:min(1180px,calc(100% - 48px));
+      min-height:64px; margin:0 auto; padding:12px 0; display:flex; align-items:center; gap:14px;
+      background:transparent !important; border:0 !important; box-shadow:none !important; backdrop-filter:none !important;
+    }
+    body.room-page .top .back { width:42px; height:42px; border-radius:12px; background:#242528 !important; border:1px solid #8c5a13 !important; color:#f3a01c !important; }
+    body.room-page .top-title h1 { color:#f3a01c !important; font-size:21px; }
+    body.room-page .top-title p { color:#a98751 !important; }
+    body.room-page .chat {
+      width:min(1180px,calc(100% - 48px)); max-width:none; height:calc(100dvh - 112px); min-height:560px;
+      margin:8px auto 24px; padding:16px 18px 12px; display:flex; flex-direction:column;
+      background:linear-gradient(145deg,#242528,#1d1e20) !important;
+      border:1px solid rgba(231,145,16,.62) !important; border-radius:18px;
+      box-shadow:0 18px 55px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.035); overflow:hidden;
+    }
+    body.room-page .messages { flex:1 1 auto; min-height:0; gap:9px; padding:4px 4px 14px; overflow-y:auto; scrollbar-color:#76501d transparent; }
+    body.room-page .messages:empty::after { color:#a98751 !important; border-color:rgba(243,160,28,.3) !important; background:#242528 !important; }
+    body.room-page #messages > * {
+      max-width:min(900px,92%); padding:12px 15px !important; background:#292a2d !important;
+      color:#e9b15f !important; border:1px solid rgba(243,160,28,.34) !important;
+      border-radius:12px !important; box-shadow:0 3px 10px rgba(0,0,0,.12); font-size:14px;
+    }
+    body.room-page #messages > *.mine, body.room-page #messages .msg.mine { background:#33291d !important; border-color:rgba(243,160,28,.7) !important; margin-left:auto; }
+    body.room-page #messages .author, body.room-page #messages b, body.room-page #messages strong { color:#ffc15b !important; }
+    body.room-page #messages .sys, body.room-page #messages > .system { max-width:100%; text-align:center; background:#252629 !important; color:#c69a55 !important; }
+    body.room-page .composer {
+      flex:0 0 auto; position:relative; bottom:auto; display:flex; align-items:center; gap:9px;
+      margin:0; padding:12px 0 0; background:transparent !important;
+      border-top:1px solid rgba(243,160,28,.22) !important; box-shadow:none !important; backdrop-filter:none !important;
+    }
+    body.room-page #msg-input { min-width:0; min-height:44px; background:#292a2d !important; border:1px solid #8c5a13 !important; color:#f3c078 !important; border-radius:11px; }
+    body.room-page #msg-input::placeholder { color:#a98751 !important; }
+    body.room-page .composer .btn.ghost { flex:0 0 44px; width:44px; height:44px; background:#292a2d !important; border:1px solid #8c5a13 !important; color:#f3a01c !important; }
+    body.room-page .composer button[type="submit"], body.room-page .btn-accent, body.room-page button[type="submit"] {
+      min-height:44px; background:#e99112 !important; border:1px solid #e99112 !important;
+      color:#171717 !important; border-radius:10px; font-weight:700;
+    }
+    body.room-page .mf-composer-foot { padding:7px 2px 0; color:#a98751 !important; }
+    body.room-page .mf-hints, body.room-page #char-counter { color:#a98751 !important; }
+    body.room-page .note, body.room-page .mf-lock-card, body.room-page dialog { background:#222326 !important; color:#efad43 !important; border:1px solid #8c5a13 !important; }
+    body.room-page input, body.room-page textarea, body.room-page select { background:#292a2d !important; color:#f3c078 !important; border-color:#8c5a13 !important; }
+    body.room-page .item, body.room-page #footage-list > * { background:#292a2d !important; color:#efad43 !important; border-color:rgba(243,160,28,.4) !important; }
+    body.room-page .mf-jump { right:max(24px,calc((100vw - 1180px)/2 - 54px)); bottom:92px; background:#242528 !important; border:1px solid #a66a0b !important; color:#ffad24 !important; }
+    @media (min-width:1500px) { body.room-page .chat, body.room-page .top { width:min(1320px,calc(100% - 80px)); } }
+    @media (max-width:900px) {
+      body.room-page .top { width:calc(100% - 28px); }
+      body.room-page .chat { width:calc(100% - 28px); height:calc(100dvh - 100px); min-height:460px; margin:4px auto 14px; padding:12px 12px 9px; }
+      body.room-page #messages > * { max-width:100%; } body.room-page .mf-jump { right:14px; bottom:86px; }
+    }
+    @media (max-width:560px) {
+      body.room-page .top { width:calc(100% - 20px); min-height:56px; margin:0 auto; }
+      body.room-page .chat { width:calc(100% - 12px); height:calc(100dvh - 68px); min-height:360px; margin:2px auto 6px; padding:9px 8px 7px; border-radius:14px; }
+      body.room-page .composer { gap:6px; padding-top:8px; }
+      body.room-page .composer .btn.ghost { flex-basis:38px; width:38px; height:40px; }
+      body.room-page .composer button[type="submit"] { min-height:40px; padding:0 10px; font-size:12px; }
+      body.room-page #msg-input { min-height:40px; }
+    }
+</style>
+
+  <!-- Ранняя синхронизация темы с настройками главной страницы (без вспышки света) -->
+  <script>
+    (function () {
+      var ls = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      var hexToRgb = function (hex) {
+        var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+        return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : null;
+      };
+      var shade = function (hex, percent) {
+        var rgb = hexToRgb(hex); if (!rgb) return hex;
+        var f = function (v) { return Math.max(0, Math.min(255, Math.round(v * (100 + percent) / 100))); };
+        return '#' + [f(rgb.r), f(rgb.g), f(rgb.b)].map(function (v) {
+          return ('0' + v.toString(16)).slice(-2);
+        }).join('');
+      };
+      var accent = ls('accentColor') || '#7c6cff';
+      var rgb = hexToRgb(accent);
+      var r = document.documentElement.style;
+      r.setProperty('--accent', accent);
+      r.setProperty('--accent-dark', shade(accent, -18));
+      if (rgb) r.setProperty('--accent-soft', 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.16)');
+      var surface = ls('surfaceColor'); if (surface) r.setProperty('--surface', surface);
+      var card = ls('cardColor'); if (card) r.setProperty('--card', card);
+      var radius = ls('cornerRadius') || 'medium';
+      if (radius === 'sharp') { r.setProperty('--card-radius', '6px'); r.setProperty('--btn-radius', '4px'); }
+      else if (radius === 'round') { r.setProperty('--card-radius', '22px'); r.setProperty('--btn-radius', '14px'); }
+      var font = ls('fontFamily') || 'system';
+      if (font === 'modern') r.setProperty('--font-family', '"Inter", "Segoe UI", sans-serif');
+      else if (font === 'serif') r.setProperty('--font-family', 'Georgia, "Times New Roman", serif');
+      var speed = ls('animSpeed') || 'normal';
+      r.setProperty('--anim-speed', speed === 'fast' ? '0.15s' : speed === 'slow' ? '0.5s' : '0.3s');
+      var b = [];
+      if (ls('theme') === 'light') b.push('light-theme');
+      var bg = ls('bgStyle') || 'gradient';
+      if (bg === 'flat') b.push('bg-flat');
+      if (bg === 'oled') b.push('bg-oled');
+      if ((ls('glassMode') || '1') !== '0') b.push('glass-mode');
+      if (ls('animMode') === 'none') b.push('anim-none');
+      if (ls('animMode') === 'expressive') b.push('anim-expressive');
+      if (b.length) document.addEventListener('DOMContentLoaded', function () { document.body.classList.add.apply(document.body.classList, b); });
+      else document.addEventListener('DOMContentLoaded', function () { document.body.classList.add('glass-mode'); });
+    })();
+  </script>
 </head>
 <body data-ui="rooms" class="room-page">
+
   <header class="top">
     <a class="back" href="/rooms" aria-label="К списку комнат">←</a>
     <div class="top-title">
@@ -19,24 +633,39 @@
   </header>
 
   <main class="chat">
-    <div id="messages" class="messages"></div>
+    <div id="messages" class="messages" aria-live="polite"></div>
+
+    <!-- Кнопка «вниз» — самодостаточная, rooms-client.js не требуется -->
+    <button id="jump-bottom" class="mf-jump" type="button" aria-label="Вниз к новым сообщениям">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+    </button>
 
     <div id="lock" class="lock" hidden>
-      <form id="unlock-form" class="stack">
-        <p class="muted">Комната закрыта паролем</p>
-        <input id="unlock-pass" type="password" maxlength="64" required placeholder="Пароль">
-        <button class="btn" type="submit">Войти в комнату</button>
-        <p id="unlock-error" class="error"></p>
-      </form>
+      <div class="mf-lock-card">
+        <div class="mf-lock-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <form id="unlock-form" class="stack">
+          <p class="muted">Комната закрыта паролем</p>
+          <input id="unlock-pass" type="password" maxlength="64" required placeholder="Пароль" autocomplete="off">
+          <button class="btn btn-accent" type="submit">Войти в комнату</button>
+          <p id="unlock-error" class="error"></p>
+        </form>
+      </div>
     </div>
 
     <p id="guest-note" class="note" hidden>Чтобы писать, <a href="/auth">войди в аккаунт</a>.</p>
 
     <form id="composer" class="composer" hidden>
-      <input id="msg-input" maxlength="500" autocomplete="off" placeholder="Сообщение (@ник, #футаж)">
-      <button id="footage-btn" class="btn ghost" type="button" title="Вставить футаж">#</button>
+      <input id="msg-input" maxlength="500" autocomplete="off" placeholder="Сообщение (@ник, #футаж, :смайл:)">
+      <button id="footage-btn" class="btn ghost" type="button" title="Вставить футаж" aria-label="Вставить футаж">#</button>
+      <button id="custom-emoji-btn" class="btn ghost" type="button" title="Вставить купленный смайл" aria-label="Вставить купленный смайл">😀</button>
       <button class="btn" type="submit">Отправить</button>
     </form>
+    <div id="composer-foot" class="mf-composer-foot" hidden>
+      <span class="mf-hints">Подсказки: <b>@ник</b> — упоминание, <b>#футаж</b> — футаж, <b>:смайл:</b> — эмодзи</span>
+      <span id="char-counter">0 / 500</span>
+    </div>
     <p id="composer-error" class="error"></p>
   </main>
 
@@ -58,7 +687,7 @@
       <p id="mute-error" class="error"></p>
       <div class="row-btns">
         <button class="btn ghost" type="button" data-close="mute-dialog">Отмена</button>
-        <button class="btn" type="submit">Замутить</button>
+        <button class="btn btn-accent" type="submit">Замутить</button>
       </div>
     </form>
   </dialog>
@@ -75,17 +704,210 @@
     </div>
   </dialog>
 
+  <dialog id="custom-emoji-dialog">
+    <div class="stack">
+      <p class="dlg-title">Твои смайлы</p>
+      <input id="emoji-search" maxlength="40" autocomplete="off" placeholder="Фильтр по названию">
+      <div id="custom-emoji-grid" class="item-list"></div>
+      <p id="custom-emoji-status" class="status"></p>
+      <div class="row-btns">
+        <a href="/profile" class="btn ghost" style="flex:1;font-size:.8rem;">Купить ещё →</a>
+        <button class="btn ghost" type="button" data-close="custom-emoji-dialog">Закрыть</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="report-dialog">
     <form id="report-form" class="stack">
       <p class="dlg-title">Жалоба</p>
       <textarea id="report-reason" maxlength="200" required placeholder="Что не так? (3–200 символов)"></textarea>
+      <span id="report-counter" class="status">0 / 200</span>
       <p id="report-error" class="error"></p>
       <div class="row-btns">
         <button class="btn ghost" type="button" data-close="report-dialog">Отмена</button>
-        <button class="btn" type="submit">Отправить</button>
+        <button class="btn btn-accent" type="submit">Отправить</button>
       </div>
     </form>
   </dialog>
+
+  <script>
+    // ===== Пикер кастомных смайлов: вставляет ":name:" в сообщение.
+    // Самодостаточный блок — не зависит от rooms-client.js и не трогает
+    // рендер уже отправленных сообщений.
+    (function () {
+      const btn = document.getElementById('custom-emoji-btn');
+      const dialog = document.getElementById('custom-emoji-dialog');
+      const grid = document.getElementById('custom-emoji-grid');
+      const status = document.getElementById('custom-emoji-status');
+      const search = document.getElementById('emoji-search');
+      const input = document.getElementById('msg-input');
+      if (!btn || !dialog || !grid) return;
+
+      let cache = null;
+
+      function render(items) {
+        grid.innerHTML = '';
+        const q = (search && search.value || '').trim().toLowerCase();
+        const list = q ? items.filter(i => String(i.name).toLowerCase().includes(q)) : items;
+        if (!list.length) {
+          status.textContent = q
+            ? 'Ничего не найдено по «' + q + '»'
+            : 'У тебя пока нет купленных смайлов. Купить можно в профиле.';
+          return;
+        }
+        status.textContent = '';
+        list.forEach(item => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'mf-emoji-cell';
+          b.title = ':' + item.name + ':';
+          b.innerHTML =
+            '<img src="' + item.url + '" alt="' + String(item.name).replace(/[<>&"]/g, '') + '" loading="lazy">' +
+            '<span>:' + item.name + ':</span>';
+          b.onclick = () => {
+            const token = ':' + item.name + ': ';
+            const pos = input ? (input.selectionStart ?? input.value.length) : 0;
+            if (input) {
+              input.value = input.value.slice(0, pos) + token + input.value.slice(pos);
+              input.focus();
+              input.selectionStart = input.selectionEnd = pos + token.length;
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            if (typeof dialog.close === 'function') dialog.close();
+            else dialog.removeAttribute('open');
+          };
+          grid.appendChild(b);
+        });
+      }
+
+      async function loadMine() {
+        status.textContent = 'Загрузка…';
+        grid.innerHTML = '';
+        try {
+          const r = await fetch('/api/custom-emojis/mine', { credentials: 'same-origin' });
+          const items = await r.json();
+          if (!r.ok) throw new Error(items.error || 'Ошибка загрузки');
+          cache = items;
+          render(items);
+        } catch (e) {
+          status.textContent = e.message || 'Не удалось загрузить смайлы';
+        }
+      }
+
+      if (search) search.addEventListener('input', () => { if (cache) render(cache); });
+
+      btn.addEventListener('click', () => {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+        if (search) { search.value = ''; }
+        loadMine();
+      });
+    })();
+
+    // ===== Счётчик символов + черновик + кнопка «вниз» + счётчик непрочитанных.
+    // Всё самодостаточно: только слушает DOM, ничего не перехватывает.
+    (function () {
+      const input = document.getElementById('msg-input');
+      const composer = document.getElementById('composer');
+      const foot = document.getElementById('composer-foot');
+      const counter = document.getElementById('char-counter');
+      const messages = document.getElementById('messages');
+      const roomTitle = document.getElementById('room-title');
+
+      // Показ подсказки/счётчика, когда композер виден
+      if (composer && foot) {
+        const syncFoot = () => { foot.hidden = composer.hidden; };
+        new MutationObserver(syncFoot).observe(composer, { attributes: true, attributeFilter: ['hidden'] });
+        syncFoot();
+      }
+
+      // Счётчик символов
+      if (input && counter) {
+        const update = () => {
+          counter.textContent = input.value.length + ' / 500';
+          counter.className = input.value.length >= 480 ? (input.value.length >= 500 ? 'over' : 'warn') : '';
+          counter.id = 'char-counter';
+        };
+        input.addEventListener('input', update);
+        update();
+      }
+
+      // Черновик сообщения (сохраняется на комнату)
+      if (input && composer) {
+        const roomId = (location.pathname.split('/').pop() || 'x').replace(/[^a-z0-9_-]/gi, '') || 'x';
+        const key = 'mf_room_draft_' + roomId;
+        try {
+          const saved = localStorage.getItem(key);
+          if (saved && !input.value) {
+            input.value = saved;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        } catch (e) {}
+        input.addEventListener('input', () => { try { localStorage.setItem(key, input.value); } catch (e) {} });
+        composer.addEventListener('submit', () => {
+          try { localStorage.removeItem(key); } catch (e) {}
+        }, true);
+      }
+
+      // «/» — фокус на поле сообщения (если не печатаешь в другом поле)
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = e.target;
+        const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+        const dlgOpen = document.querySelector('dialog[open]');
+        if (!typing && !dlgOpen && input && !composer.hidden) {
+          e.preventDefault();
+          input.focus();
+        }
+      });
+
+      // Кнопка «вниз»
+      const jump = document.getElementById('jump-bottom');
+      if (jump && messages) {
+        const nearBottom = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 140;
+        const sync = () => jump.classList.toggle('show', !nearBottom());
+        messages.addEventListener('scroll', sync, { passive: true });
+        jump.addEventListener('click', () => messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' }));
+        setInterval(sync, 800);
+      }
+
+      // Заголовок страницы + счётчик непрочитанных в фоне
+      let unread = 0;
+      let baseTitle = document.title;
+      let settled = false;
+      setTimeout(() => { settled = true; }, 2500);
+
+      if (roomTitle) {
+        const syncTitle = () => {
+          const t = (roomTitle.textContent || '').trim();
+          if (t && t !== 'Загрузка…') {
+            roomTitle.classList.remove('is-loading');
+            baseTitle = t + ' — Комнаты';
+            if (!unread) document.title = baseTitle;
+          } else {
+            roomTitle.classList.add('is-loading');
+          }
+        };
+        new MutationObserver(syncTitle).observe(roomTitle, { childList: true, characterData: true, subtree: true });
+        syncTitle();
+      }
+
+      if (messages) {
+        new MutationObserver((muts) => {
+          if (!settled || !document.hidden) return;
+          let added = 0;
+          for (const m of muts) added += m.addedNodes.length;
+          if (added) {
+            unread += added;
+            document.title = '(' + unread + ') ' + baseTitle;
+          }
+        }).observe(messages, { childList: true });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) { unread = 0; document.title = baseTitle; }
+        });
+      }
+    })();
+  </script>
 
   <script src="/rooms-client.js"></script>
 </body>

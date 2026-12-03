@@ -2,22 +2,643 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <link rel="icon" href="/favicon.ico" sizes="96x96">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090a0d">
+  <meta name="color-scheme" content="dark light">
   <title>Комнаты</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%237c6cff'/%3E%3Cpath d='M9 7l8 5-8 5z' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/rooms.css">
     <script src="/ui.js?v=fec303e038e9"></script>
     <link rel="stylesheet" href="/ui.css?v=33a1ec0884cf">
+
+  <!--
+    Mell-тема для списка комнат.
+    ВАЖНО: все id и хуки сохранены (room-list, status, mentions-section,
+    emoji-shop-section, reports-section, create-dialog и т.д.),
+    поэтому rooms-client.js работает без изменений. Стиль подключён
+    ПОСЛЕ rooms.css / ui.css и перекрывает их оформление.
+  -->
+  <style>
+    /* ===== Токены (синхронизируются с настройками главной страницы) ===== */
+    :root {
+      --bg: #000;
+      --surface: #111319;
+      --elev: #181b24;
+      --card: #161922;
+      --text: #f2f4f8;
+      --muted: #8c95a6;
+      --line: rgba(255, 255, 255, 0.08);
+      --accent: #7c6cff;
+      --accent-dark: #6354e0;
+      --accent-soft: rgba(124, 108, 255, 0.16);
+      --danger: #ff6363;
+      --danger-soft: rgba(255, 99, 99, 0.12);
+      --ok: #4cd47c;
+      --warn: #f0b429;
+      --card-radius: 18px;
+      --btn-radius: 9px;
+      --anim-speed: 0.3s;
+      --font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      /* старые переменные ui.css теперь указывают на новую палитру */
+      --border: var(--line);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scrollbar-width: thin; scrollbar-color: #2a2e3a transparent; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-thumb { background: #2a2e3a; border-radius: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    [hidden] { display: none !important; }
+
+    body {
+      font-family: var(--font-family);
+      background-color: #000;
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      margin: 0;
+      animation: pageIn var(--anim-speed) ease;
+    }
+    @keyframes pageIn { from { opacity: 0; } to { opacity: 1; } }
+
+    body.light-theme {
+      --bg: #f3f4f8; --surface: #ffffff; --elev: #f4f5f9; --card: #ffffff;
+      --text: #171923; --muted: #6a7285; --line: rgba(20, 24, 40, 0.1);
+      --accent-soft: rgba(124, 108, 255, 0.12);
+      --danger-soft: rgba(220, 60, 60, 0.08);
+    }
+    body.bg-flat { background: #0b0c10; }
+    body.bg-oled { background: #000; }
+    body.light-theme.bg-flat { background: #eef0f4; }
+    body.light-theme.bg-oled { background: #e7e9ee; }
+    body.anim-none * { transition: none !important; animation: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+
+    /* ===== Шапка ===== */
+    .top {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px;
+      background: rgba(12, 14, 20, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    body.light-theme .top { background: rgba(255, 255, 255, 0.92); }
+    body.glass-mode .top { backdrop-filter: blur(16px) saturate(1.2); }
+
+    .top .back {
+      width: 38px; height: 38px; flex-shrink: 0;
+      display: grid; place-items: center;
+      border: 1px solid var(--line); border-radius: 12px;
+      background: var(--elev); color: var(--text);
+      font-size: 17px; text-decoration: none;
+      transition: transform var(--anim-speed), border-color var(--anim-speed), color var(--anim-speed);
+    }
+    .top .back:hover { border-color: var(--accent); color: var(--accent); transform: translateX(-2px); }
+
+    .top h1 {
+      margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; flex: 1;
+      display: flex; align-items: center; gap: 9px; min-width: 0;
+    }
+    .top h1 .mf-h1-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    /* ===== Контент ===== */
+    .wrap {
+      max-width: 760px; margin: 0 auto;
+      padding: 16px 14px 44px;
+    }
+
+    .btn {
+      border: 1px solid var(--line); background: var(--elev); color: var(--text);
+      padding: 9px 14px; border-radius: var(--btn-radius);
+      font-size: 12.5px; font-weight: 600; font-family: inherit;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      text-decoration: none;
+      transition: border-color var(--anim-speed), background var(--anim-speed), transform var(--anim-speed), filter var(--anim-speed);
+    }
+    .btn:hover { border-color: rgba(255, 255, 255, 0.24); }
+    body.light-theme .btn:hover { border-color: rgba(20, 24, 40, 0.28); }
+    .btn:active { transform: scale(0.97); }
+    .btn.ghost { background: transparent; }
+    .btn-accent, button[type='submit'] {
+      background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important;
+    }
+    .btn-accent:hover, button[type='submit']:hover { filter: brightness(1.08); }
+    .btn.danger { background: transparent; border-color: rgba(255, 99, 99, 0.4); color: #ff8080; }
+    .btn[disabled] { opacity: 0.55; cursor: default; }
+    .small-btn { padding: 5px 11px; font-size: 11.5px; border-radius: 8px; }
+
+    /* ===== Поиск-фильтр ===== */
+    .search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .search-row input {
+      flex: 1; margin: 0; padding: 10px 13px;
+      border-radius: 12px; border: 1px solid var(--line);
+      background: var(--elev); color: var(--text);
+      font-size: 13px; font-family: inherit;
+      transition: border-color var(--anim-speed);
+    }
+    .search-row input:focus { outline: none; border-color: var(--accent); }
+    .search-row input::placeholder { color: var(--muted); opacity: 0.8; }
+
+    .mf-meta { margin: 8px 2px 0; font-size: 11.5px; color: var(--muted); }
+    .mf-filter-empty {
+      margin: 10px 0; padding: 18px; text-align: center;
+      color: var(--muted); font-size: 12.5px;
+      border: 1px dashed var(--line); border-radius: 14px; background: var(--elev);
+    }
+
+    /* ===== Список комнат ===== */
+    .room-list {
+      list-style: none; margin: 0; padding: 0;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .room-list:empty::after {
+      content: 'Пока нет комнат — создай первую!';
+      display: block; padding: 34px 14px; text-align: center;
+      color: var(--muted); font-size: 13px;
+      border: 1px dashed var(--line); border-radius: var(--card-radius);
+      background: var(--elev);
+    }
+    #room-list > * {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px !important;
+      padding: 13px 15px !important;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color var(--anim-speed), transform var(--anim-speed), box-shadow var(--anim-speed);
+      animation: cardIn var(--anim-speed) ease backwards;
+      position: relative;
+      overflow: hidden;
+    }
+    #room-list > *::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: var(--accent); opacity: 0; transition: opacity var(--anim-speed);
+    }
+    #room-list > *:hover { border-color: var(--accent); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4); }
+    #room-list > *:hover::before { opacity: 1; }
+    #room-list > *:nth-child(1) { animation-delay: 0.02s; }
+    #room-list > *:nth-child(2) { animation-delay: 0.06s; }
+    #room-list > *:nth-child(3) { animation-delay: 0.1s; }
+    #room-list > *:nth-child(4) { animation-delay: 0.14s; }
+    #room-list > *:nth-child(5) { animation-delay: 0.18s; }
+    #room-list > *:nth-child(n + 6) { animation-delay: 0.22s; }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+    body.anim-none #room-list > * { animation: none; }
+    #room-list a { color: inherit; text-decoration: none; }
+    #room-list b, #room-list strong { font-weight: 700; }
+    #room-list .muted, #room-list small { color: var(--muted); }
+
+    .status { color: var(--muted); font-size: 12.5px; margin: 10px 2px 0; line-height: 1.5; }
+    .status:not(:empty) { animation: cardIn var(--anim-speed) ease; }
+
+    /* ===== Секции: упоминания / магазин / жалобы ===== */
+    .reports {
+      margin-top: 22px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--card-radius);
+      padding: 16px;
+      animation: pageIn var(--anim-speed) ease;
+    }
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .sec-head h2 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+    #shop-points { font-size: 12px; color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .report-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+    #mentions-list > *, #report-list > * {
+      background: var(--elev);
+      border: 1px solid var(--line);
+      border-radius: 12px !important;
+      padding: 11px 13px !important;
+      font-size: 13px; line-height: 1.55; color: var(--text);
+      word-break: break-word; overflow-wrap: anywhere;
+      animation: cardIn var(--anim-speed) ease backwards;
+    }
+    #mentions-list > *:empty, #report-list > *:empty { display: none; }
+    #mentions-list a, #report-list a { color: var(--accent); font-weight: 600; text-decoration: none; }
+    #mentions-list .muted, #report-list .muted { color: var(--muted); font-size: 12px; }
+
+    /* ===== Магазин смайлов ===== */
+    #custom-emoji-shop-grid > * {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 12px 8px 10px; width: 88px;
+      border: 1px solid var(--line); border-radius: 14px;
+      background: var(--elev);
+      transition: border-color var(--anim-speed), transform var(--anim-speed);
+      animation: cardIn var(--anim-speed) ease backwards;
+    }
+    #custom-emoji-shop-grid > *:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .emoji-shop-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+    .emoji-shop-img { width: 36px; height: 36px; object-fit: contain; }
+    .emoji-shop-name {
+      font-size: 0.68rem; color: var(--muted); text-align: center;
+      word-break: break-all; line-height: 1.3;
+      max-height: 2.6em; overflow: hidden;
+    }
+    #custom-emoji-shop-grid .btn { padding: 5px 10px; font-size: 11px; border-radius: 8px; white-space: nowrap; }
+    #custom-emoji-shop-grid .btn[disabled] { opacity: 0.6; cursor: default; }
+
+    /* ===== Формы и диалоги ===== */
+    input, select, textarea {
+      width: 100%; padding: 10px 12px;
+      border-radius: 10px; border: 1px solid var(--line);
+      background: var(--bg); color: var(--text);
+      font-size: 13.5px; font-family: inherit;
+      transition: border-color var(--anim-speed);
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.8; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+
+    dialog {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: var(--card-radius);
+      padding: 18px;
+      max-width: min(430px, calc(100vw - 28px));
+      width: 100%;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(3px); }
+    dialog[open] { animation: dlgIn var(--anim-speed) ease; }
+    @keyframes dlgIn { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+    .dlg-title { margin: 0 0 12px; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+
+    .error { color: #ff8080; font-size: 12.5px; margin: 0; line-height: 1.5; }
+    .error:not(:empty) {
+      background: var(--danger-soft); border: 1px solid rgba(255, 99, 99, 0.3);
+      padding: 8px 12px; border-radius: 10px;
+      animation: cardIn var(--anim-speed) ease;
+    }
+
+    .row-btns { display: flex; gap: 8px; }
+    .row-btns .btn { flex: 1; }
+
+    .mf-hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: -4px 0 0; }
+
+    @media (max-width: 560px) {
+      .wrap { padding: 12px 10px 36px; }
+      .top { padding: 9px 10px; }
+      .reports { padding: 13px; }
+      #custom-emoji-shop-grid > * { width: calc(33.33% - 7px); }
+      dialog { padding: 15px; }
+    }
+
+
+    /* ===== Обновлённый список комнат в стиле макета ===== */
+    :root {
+      --bg: #ffffff;
+      --surface: #202020;
+      --elev: #292929;
+      --card: #202020;
+      --text: #f2a11b;
+      --muted: #bd8730;
+      --line: rgba(244, 157, 19, .58);
+      --accent: #f59a0b;
+      --accent-dark: #d77c00;
+      --accent-soft: rgba(245,154,11,.15);
+      --danger: #ff6868;
+      --danger-soft: rgba(255,80,80,.12);
+      --card-radius: 13px;
+      --btn-radius: 10px;
+    }
+    body[data-ui="rooms"]:not(.room-page) {
+      background: #fff !important;
+      color: #e99a19;
+      min-height: 100vh;
+    }
+    body[data-ui="rooms"]:not(.room-page) .top {
+      position: relative;
+      width: min(1100px, calc(100% - 32px));
+      margin: 18px auto 12px;
+      padding: 0 2px 10px;
+      background: transparent !important;
+      border: 0;
+      backdrop-filter: none;
+    }
+    body[data-ui="rooms"]:not(.room-page) .top .back {
+      background: #202020;
+      border: 1px solid #a66a0b;
+      color: #f5a21a;
+    }
+    body[data-ui="rooms"]:not(.room-page) .top h1 { color: #e99513; font-size: 23px; }
+    body[data-ui="rooms"]:not(.room-page) .wrap {
+      width: min(1100px, calc(100% - 32px));
+      max-width: none;
+      margin: 0 auto 28px;
+      padding: 0;
+      display: grid;
+      grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
+      grid-template-areas:
+        "search search"
+        "list list"
+        "mentions mentions"
+        "shop shop"
+        "reports reports";
+      gap: 14px;
+    }
+    body[data-ui="rooms"]:not(.room-page) .search-row { grid-area: search; }
+    body[data-ui="rooms"]:not(.room-page) #room-list {
+      grid-area: list;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+      align-content: start;
+      gap: 12px;
+    }
+    body[data-ui="rooms"]:not(.room-page) #room-list > * {
+      min-height: 76px;
+      padding: 17px 16px !important;
+      background: #202020 !important;
+      color: #f2a11b !important;
+      border: 1px solid #a66a0b !important;
+      border-radius: 13px !important;
+      box-shadow: 0 5px 14px rgba(0,0,0,.08);
+    }
+    body[data-ui="rooms"]:not(.room-page) #room-list > *:hover {
+      transform: translateY(-2px);
+      border-color: #ffad22 !important;
+      box-shadow: 0 9px 22px rgba(0,0,0,.15);
+    }
+    body[data-ui="rooms"]:not(.room-page) #room-list > *::before { display: none; }
+    body[data-ui="rooms"]:not(.room-page) .search-row input {
+      background: #202020;
+      border: 1px solid #a66a0b;
+      color: #f2a11b;
+    }
+    body[data-ui="rooms"]:not(.room-page) .reports {
+      background: #202020;
+      color: #f2a11b;
+      border: 1px solid #a66a0b;
+      border-radius: 13px;
+    }
+    body[data-ui="rooms"]:not(.room-page) .reports h2,
+    body[data-ui="rooms"]:not(.room-page) .sec-head h2 { color: #f2a11b; }
+    body[data-ui="rooms"]:not(.room-page) #mentions-list > *,
+    body[data-ui="rooms"]:not(.room-page) #report-list > *,
+    body[data-ui="rooms"]:not(.room-page) #custom-emoji-shop-grid > * {
+      background: #292929;
+      color: #f2a11b;
+      border-color: rgba(245,154,11,.4);
+    }
+    body[data-ui="rooms"]:not(.room-page) .btn-accent,
+    body[data-ui="rooms"]:not(.room-page) button[type="submit"] {
+      background: #e88c08 !important;
+      border-color: #e88c08 !important;
+      color: #171717 !important;
+    }
+    body[data-ui="rooms"]:not(.room-page) dialog {
+      background: #202020;
+      color: #efa32a;
+      border-color: #a66a0b;
+    }
+    body[data-ui="rooms"]:not(.room-page) input,
+    body[data-ui="rooms"]:not(.room-page) select,
+    body[data-ui="rooms"]:not(.room-page) textarea {
+      background: #292929;
+      color: #f4ad34;
+      border-color: #9b6818;
+    }
+    body[data-ui="rooms"]:not(.room-page) .status,
+    body[data-ui="rooms"]:not(.room-page) .mf-meta { color: #98743b; }
+    @media (max-width: 650px) {
+      body[data-ui="rooms"]:not(.room-page) .top { width: calc(100% - 20px); margin: 10px auto; }
+      body[data-ui="rooms"]:not(.room-page) .wrap {
+        width: calc(100% - 20px);
+        grid-template-columns: minmax(0,1fr);
+        gap: 10px;
+      }
+      body[data-ui="rooms"]:not(.room-page) #room-list {
+        grid-template-columns: minmax(0,1fr);
+      }
+      body[data-ui="rooms"]:not(.room-page) .reports { padding: 13px; }
+    }
+
+
+
+    /* ===== Финальная desktop-адаптация rooms: никаких белых областей ===== */
+    :root {
+      color-scheme: dark;
+      --bg: #171717;
+      --surface: #202020;
+      --elev: #292929;
+      --card: #202020;
+      --text: #f2a11b;
+      --muted: #b58a48;
+      --line: rgba(245, 158, 11, .48);
+      --accent: #f59e0b;
+      --accent-dark: #d77c00;
+      --accent-soft: rgba(245, 158, 11, .15);
+    }
+    html, body,
+    body[data-ui="rooms"],
+    body[data-ui="rooms"].light-theme,
+    body[data-ui="rooms"].bg-flat,
+    body[data-ui="rooms"].bg-oled {
+      min-height: 100%;
+      background: #171717 !important;
+      background-image: radial-gradient(ellipse at 50% -20%, rgba(245,158,11,.075), transparent 55%) !important;
+      color: #f2a11b !important;
+    }
+    body[data-ui="rooms"] .top {
+      width: min(1480px, calc(100% - 56px));
+      margin: 24px auto 20px;
+      padding: 0 0 14px;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+    }
+    body[data-ui="rooms"] .top h1 { color: #f2a11b !important; }
+    body[data-ui="rooms"] .top .back {
+      background: #242424 !important;
+      color: #f5a21a !important;
+      border: 1px solid #9a681b !important;
+    }
+    body[data-ui="rooms"] .wrap {
+      width: min(1480px, calc(100% - 56px));
+      max-width: none;
+      margin: 0 auto 42px;
+      padding: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+      grid-template-areas:
+        "search search"
+        "list list"
+        "mentions mentions"
+        "shop shop"
+        "reports reports";
+      gap: 18px;
+    }
+    body[data-ui="rooms"] .search-row { grid-area: search; max-width: 620px; }
+    body[data-ui="rooms"] .search-row input {
+      min-height: 46px;
+      padding: 12px 16px;
+      background: #222 !important;
+      color: #f2a11b !important;
+      border: 1px solid #8f641f !important;
+      border-radius: 12px;
+    }
+    body[data-ui="rooms"] #room-list {
+      grid-area: list;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-content: start;
+      gap: 16px;
+    }
+    body[data-ui="rooms"] #room-list > * {
+      min-width: 0;
+      min-height: 112px;
+      padding: 20px !important;
+      background: linear-gradient(145deg, #242424, #1e1e1e) !important;
+      color: #f2a11b !important;
+      border: 1px solid rgba(245,158,11,.52) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,.2);
+      overflow-wrap: anywhere;
+      transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    body[data-ui="rooms"] #room-list > *::before { display: none !important; }
+    body[data-ui="rooms"] #room-list > *:hover {
+      transform: translateY(-3px);
+      border-color: #f5a21a !important;
+      box-shadow: 0 12px 28px rgba(0,0,0,.3);
+    }
+    body[data-ui="rooms"] #room-list a { color: inherit !important; }
+    body[data-ui="rooms"] .reports {
+      background: #202020 !important;
+      color: #f2a11b !important;
+      border: 1px solid rgba(245,158,11,.48) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,.16);
+    }
+    body[data-ui="rooms"] .reports h2,
+    body[data-ui="rooms"] .sec-head h2 { color: #f2a11b !important; }
+    body[data-ui="rooms"] #mentions-list > *,
+    body[data-ui="rooms"] #report-list > *,
+    body[data-ui="rooms"] #custom-emoji-shop-grid > * {
+      background: #292929 !important;
+      color: #efaa35 !important;
+      border-color: rgba(245,158,11,.38) !important;
+    }
+    body[data-ui="rooms"] .status,
+    body[data-ui="rooms"] .mf-meta,
+    body[data-ui="rooms"] .mf-hint { color: #a98242 !important; }
+    body[data-ui="rooms"] input,
+    body[data-ui="rooms"] textarea,
+    body[data-ui="rooms"] select {
+      background: #292929 !important;
+      color: #f4ad34 !important;
+      border-color: #9b6818 !important;
+    }
+    body[data-ui="rooms"] input::placeholder,
+    body[data-ui="rooms"] textarea::placeholder { color: #a98242 !important; }
+    body[data-ui="rooms"] dialog {
+      background: #202020 !important;
+      color: #efa32a !important;
+      border: 1px solid #a66a0b !important;
+    }
+    body[data-ui="rooms"] .btn-accent,
+    body[data-ui="rooms"] button[type="submit"] {
+      background: #e88c08 !important;
+      color: #171717 !important;
+      border-color: #e88c08 !important;
+    }
+    @media (min-width: 1500px) {
+      body[data-ui="rooms"] #room-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 1050px) {
+      body[data-ui="rooms"] .wrap { width: calc(100% - 32px); }
+      body[data-ui="rooms"] #room-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 650px) {
+      body[data-ui="rooms"] .top { width: calc(100% - 20px); margin: 12px auto 10px; }
+      body[data-ui="rooms"] .wrap {
+        width: calc(100% - 20px);
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      body[data-ui="rooms"] #room-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      body[data-ui="rooms"] #room-list > * { min-height: 82px; padding: 15px !important; }
+      body[data-ui="rooms"] .reports { padding: 13px; }
+    }
+
+</style>
+
+  <!-- Ранняя синхронизация темы с настройками главной страницы (без вспышки света) -->
+  <script>
+    (function () {
+      var ls = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      var hexToRgb = function (hex) {
+        var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+        return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : null;
+      };
+      var shade = function (hex, percent) {
+        var rgb = hexToRgb(hex); if (!rgb) return hex;
+        var f = function (v) { return Math.max(0, Math.min(255, Math.round(v * (100 + percent) / 100))); };
+        return '#' + [f(rgb.r), f(rgb.g), f(rgb.b)].map(function (v) {
+          return ('0' + v.toString(16)).slice(-2);
+        }).join('');
+      };
+      var accent = ls('accentColor') || '#7c6cff';
+      var rgb = hexToRgb(accent);
+      var r = document.documentElement.style;
+      r.setProperty('--accent', accent);
+      r.setProperty('--accent-dark', shade(accent, -18));
+      if (rgb) r.setProperty('--accent-soft', 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.16)');
+      var surface = ls('surfaceColor'); if (surface) r.setProperty('--surface', surface);
+      var card = ls('cardColor'); if (card) r.setProperty('--card', card);
+      var radius = ls('cornerRadius') || 'medium';
+      if (radius === 'sharp') { r.setProperty('--card-radius', '6px'); r.setProperty('--btn-radius', '4px'); }
+      else if (radius === 'round') { r.setProperty('--card-radius', '22px'); r.setProperty('--btn-radius', '14px'); }
+      var font = ls('fontFamily') || 'system';
+      if (font === 'modern') r.setProperty('--font-family', '"Inter", "Segoe UI", sans-serif');
+      else if (font === 'serif') r.setProperty('--font-family', 'Georgia, "Times New Roman", serif');
+      var speed = ls('animSpeed') || 'normal';
+      r.setProperty('--anim-speed', speed === 'fast' ? '0.15s' : speed === 'slow' ? '0.5s' : '0.3s');
+      var b = ['glass-mode'];
+      if (ls('theme') === 'light') b.push('light-theme');
+      var bg = ls('bgStyle') || 'gradient';
+      if (bg === 'flat') b.push('bg-flat');
+      if (bg === 'oled') b.push('bg-oled');
+      if (ls('animMode') === 'none') b.push('anim-none');
+      if (ls('animMode') === 'expressive') b.push('anim-expressive');
+      document.addEventListener('DOMContentLoaded', function () {
+        document.body.classList.add.apply(document.body.classList, b);
+      });
+    })();
+  </script>
 </head>
 <body data-ui="rooms">
+
   <header class="top">
     <a class="back" href="/" aria-label="Назад">←</a>
-    <h1>Комнаты</h1>
-    <button id="create-btn" class="btn" type="button" hidden>Создать</button>
+    <h1><span class="mf-h1-dot"></span>Комнаты</h1>
+    <button id="create-btn" class="btn btn-accent" type="button" hidden>Создать</button>
   </header>
 
   <main class="wrap">
+    <!-- Фильтр — самодостаточный, работает поверх списка, который рендерит rooms-client.js -->
+    <div id="filter-row" class="search-row" hidden>
+      <input id="room-filter" maxlength="60" autocomplete="off" placeholder="Фильтр комнат по названию…">
+    </div>
+
     <ul id="room-list" class="room-list"></ul>
+    <p id="filter-empty" class="mf-filter-empty" hidden>Ничего не найдено по этому фильтру</p>
+    <p id="rooms-meta" class="mf-meta"></p>
     <p id="status" class="status"></p>
 
     <section id="mentions-section" class="reports" hidden>
@@ -28,8 +649,17 @@
       <ul id="mentions-list" class="report-list"></ul>
     </section>
 
+    <section id="emoji-shop-section" class="reports" hidden>
+      <div class="sec-head">
+        <h2>Кастомные смайлы для комнат</h2>
+        <span id="shop-points" class="status"></span>
+      </div>
+      <div id="custom-emoji-shop-grid" class="emoji-shop-grid"></div>
+      <p id="emoji-shop-status" class="status"></p>
+    </section>
+
     <section id="reports-section" class="reports" hidden>
-      <h2>Жалобы из комнат</h2>
+      <h2 style="margin:0 0 12px;font-size:14.5px;font-weight:700;">Жалобы из комнат</h2>
       <ul id="report-list" class="report-list"></ul>
     </section>
   </main>
@@ -40,13 +670,49 @@
       <input id="create-name" maxlength="40" required placeholder="Название (2–40)">
       <input id="create-desc" maxlength="200" placeholder="Описание (необязательно)">
       <input id="create-pass" type="password" maxlength="64" autocomplete="new-password" placeholder="Пароль (необязательно, от 4 символов)">
+      <p class="mf-hint">С паролем комнату смогут открыть только те, кто его знает.</p>
       <p id="create-error" class="error"></p>
       <div class="row-btns">
         <button class="btn ghost" type="button" data-close="create-dialog">Отмена</button>
-        <button class="btn" type="submit">Создать</button>
+        <button class="btn btn-accent" type="submit">Создать</button>
       </div>
     </form>
   </dialog>
+
+  <script>
+    // ===== Фильтр и счётчик комнат. Самодостаточно: наблюдает за списком,
+    // который рендерит rooms-client.js, и ничего не перехватывает.
+    (function () {
+      const list = document.getElementById('room-list');
+      const row = document.getElementById('filter-row');
+      const filter = document.getElementById('room-filter');
+      const empty = document.getElementById('filter-empty');
+      const meta = document.getElementById('rooms-meta');
+      if (!list) return;
+
+      function apply() {
+        const kids = Array.from(list.children);
+        const q = (filter && filter.value || '').trim().toLowerCase();
+        let visible = 0;
+        kids.forEach(el => {
+          const match = !q || String(el.textContent || '').toLowerCase().includes(q);
+          el.style.display = match ? '' : 'none';
+          if (match) visible++;
+        });
+        if (row) row.hidden = kids.length === 0;
+        if (empty) empty.hidden = !(q && kids.length > 0 && visible === 0);
+        if (meta) {
+          meta.textContent = kids.length
+            ? (q ? 'Комнат: ' + kids.length + ' · по фильтру: ' + visible : 'Комнат: ' + kids.length)
+            : '';
+        }
+      }
+
+      if (filter) filter.addEventListener('input', apply);
+      new MutationObserver(apply).observe(list, { childList: true });
+      apply();
+    })();
+  </script>
 
   <script src="/rooms-client.js"></script>
 </body>

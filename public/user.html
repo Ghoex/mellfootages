@@ -3,7 +3,6 @@
 
 <head>
     <meta charset="UTF-8">
-    <link rel="icon" href="/favicon.ico" sizes="96x96">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profile — Mell Footage</title>
     <style>
@@ -263,6 +262,18 @@
             font-weight: 800;
             white-space: nowrap;
         }
+
+        .achievements-list {
+            display: flex; flex-wrap: wrap; gap: 8px;
+        }
+        .achievement-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 12px; border-radius: 999px;
+            background: color-mix(in srgb, Canvas 92%, transparent);
+            border: 1.5px solid #7ec384; cursor: default;
+        }
+        .achievement-icon { font-size: 1.05rem; line-height: 1; }
+        .achievement-name { font-size: .8rem; font-weight: 800; white-space: nowrap; }
 
         .user-handle {
             color: var(--muted);
@@ -845,6 +856,7 @@
             );
 
             const userTags = Array.isArray(user.tags) ? user.tags : [];
+            const achievements = Array.isArray(user.achievements) ? user.achievements : [];
 
             const collections = Array.isArray(user.public_collections)
                 ? user.public_collections
@@ -888,6 +900,24 @@
                 <div style="margin-top:14px;">
                     <button class="btn-report" onclick="openReport('${escapeHtml(uName)}')">${t('reportBtn')}</button>
                 </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-header">
+                <h3>Достижения</h3>
+                <span>${achievements.length}</span>
+            </div>
+            <div class="achievements-list">
+                ${achievements.length
+                    ? achievements.map(a => `
+                        <span class="achievement-badge" style="border-color:${escapeHtml(a.color || '#7ec384')};" title="${escapeHtml(a.description || '')}">
+                            <span class="achievement-icon">${escapeHtml(a.icon || '🏅')}</span>
+                            <span class="achievement-name" style="color:${escapeHtml(a.color || '#7ec384')};">${escapeHtml(a.name)}</span>
+                        </span>
+                    `).join('')
+                    : `<div class="empty-msg">Пока нет достижений</div>`
+                }
             </div>
         </div>
 
