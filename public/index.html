@@ -75,7 +75,97 @@
       box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
       overflow: hidden;
     }
+/* ============ Нижний промо-баннер ============ */
+    .promo-bottom {
+     position: fixed;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%) translateY(140%);
+    width: min(560px, calc(100vw - 20px));
+    z-index: 90;
+    padding: 2px;                       /* толщина радужной обводки */
+    border-radius: 18px;
+    background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe600, #38d996, #3da5ff, #9b5cff, #ff3b3b);
+    background-size: 300% 100%;
+    animation: promoRainbow 6s linear infinite, promoIn 0.6s cubic-bezier(.2,.8,.2,1) forwards;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+.promo-bottom.hide { animation: promoOut 0.4s ease forwards; }
 
+@keyframes promoRainbow {
+  to { background-position: 300% 0; }
+}
+@keyframes promoIn {
+  to { transform: translateX(-50%) translateY(0); }
+}
+@keyframes promoOut {
+  to { transform: translateX(-50%) translateY(160%); opacity: 0; }
+}
+
+.promo-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 40px 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+}
+.promo-text { flex: 1; min-width: 0; }
+.promo-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin-bottom: 4px;
+}
+.promo-title span { color: var(--accent); }
+.promo-sub {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.promo-timer {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.promo-bot {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: none;
+}
+.promo-bot:hover { text-decoration: underline; }
+
+.promo-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.promo-close:hover { background: var(--elev); color: var(--text); }
+
+@media (max-width: 420px) {
+  .promo-title { font-size: 13px; }
+  .promo-timer { font-size: 12px; }
+}
     /* ============ Шапка ============ */
     .topbar {
       position: sticky; top: 0; z-index: 30;
@@ -751,17 +841,7 @@
       </div>
     </header>
 
-    <!-- TG-баннер -->
-    <div class="tg-banner" id="tg-warning-banner" style="display:none;">
-      <div class="tg-grow">
-        <b data-i18n="tgBannerTitle">Привяжите аккаунт к Telegram-боту</b>
-        <span data-i18n="tgBannerText">Чтобы не потерять аккаунт, привяжите его к @MLLcards_bot.</span>
-      </div>
-      <a class="btn btn-small" href="https://t.me/MLLcards_bot" target="_blank" rel="noopener noreferrer" data-i18n="tgBannerBtn">Привязать</a>
-      <button class="ghost-btn" id="closeTgBanner" type="button" style="width:26px;height:26px;flex-shrink:0;" aria-label="Close">
-        <svg class="icon-svg" style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
-      </button>
-    </div>
+
 
     <!-- Уведомления -->
     <div class="box notif-box" id="notifBox" style="display:none;">
@@ -831,6 +911,7 @@
 
     <!-- ================= Контент ================= -->
     <main class="main">
+
       <!-- Главная -->
       <section class="view active" id="view-home">
         <div class="view-bar">
@@ -1151,6 +1232,21 @@
   </div>
 
   <div class="toast-container" id="toast-container"></div>
+            <!-- ================= Нижний промо-баннер ================= -->
+<div class="promo-bottom" id="promoBottom" style="display:none;">
+  <div class="promo-inner">
+    <div class="promo-text">
+      <div class="promo-title"><span>MAL 2027</span> — номинация лучших контент-мейкеров, и мы там участвуем!</div>
+      <div class="promo-sub" id="promoSub">Номинация будет 9 декабря в 17:30. Осталось:</div>
+      <div class="promo-timer" id="promoTimer">--:--:--:--</div>
+            <div class="promo-sub" id="promoSub">бот в тг @MAL2027BOT </div>
+      <a class="promo-bot" id="promoBot" href="https://t.me/MAL2027BOT" target="_blank" rel="noopener noreferrer" style="display:none;">
+        Заходите в зал в боте @MAL2027BOT
+      </a>
+    </div>
+    <button class="promo-close" id="promoClose" type="button" aria-label="Закрыть">&#10005;</button>
+  </div>
+</div>
   <script>
     /* =========================================================
        Mell Footages — index.html (единый файл: дизайн + все функции)
@@ -1938,6 +2034,7 @@
       applyAllSettings();
     }
 
+    
     // ================= ЯЗЫК =================
     function toggleLangMenu() { document.getElementById('langMenu')?.classList.toggle('open'); }
 
@@ -4050,6 +4147,68 @@
       parseSortLabel();
       loadVideos();
     });
+// ================= НИЖНИЙ ПРОМО-БАННЕР =================
+// ================= НИЖНИЙ ПРОМО-БАННЕР =================
+(() => {
+  const TARGET = new Date(2026, 11, 9, 17, 30, 0);   // номинация: 9 декабря 17:30
+  const OPEN_AT = new Date(2026, 11, 9, 12, 30, 0);  // баннер сам открывается в 12:30
+
+  const banner = document.getElementById('promoBottom');
+  const closeBtn = document.getElementById('promoClose');
+  const timerEl = document.getElementById('promoTimer');
+  const subEl = document.getElementById('promoSub');
+  const botEl = document.getElementById('promoBot');
+  if (!banner) return;
+
+  const pad = n => String(n).padStart(2, '0');
+
+  // Таймер до номинации, после — надпись про бот
+  function tick() {
+    const diff = TARGET - Date.now();
+    if (diff <= 0) {
+      subEl.style.display = 'none';
+      timerEl.style.display = 'none';
+      botEl.style.display = 'inline-block';
+      return false;
+    }
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    timerEl.textContent = `${d}д ${pad(h)}:${pad(m)}:${pad(s)}`;
+    return true;
+  }
+
+  function startTimer() {
+    if (!tick()) return;
+    const id = setInterval(() => { if (!tick()) clearInterval(id); }, 1000);
+  }
+
+  const now = Date.now();
+  const isOpenPhase = now >= OPEN_AT.getTime();
+
+  // Фаза 2: с 12:30 9 декабря — показываем всегда, закрыть нельзя навсегда (крестик только скрывает до перезахода)
+  // Фаза 1: до 12:30 — показываем при каждом входе, крестик скрывает до перезагрузки
+  banner.style.display = 'block';
+  startTimer();
+
+  // В фазе 1 ключ "закрыто в этой сессии" не сохраняем в localStorage,
+  // поэтому после перезагрузки баннер появляется снова.
+  // Чтобы было "один раз закрыл — не открывается до следующего захода",
+  // используем sessionStorage: он живёт в пределах вкладки.
+  // Перезаход (новая вкладка / перезагрузка браузера) сбрасывает его.
+  // Если нужен именно "после перезагрузки снова", уберите проверку ниже.
+  const SESSION_KEY = 'promo_mal2027_closed_session';
+  if (!isOpenPhase && sessionStorage.getItem(SESSION_KEY) === '1') {
+    banner.style.display = 'none';
+  }
+
+  closeBtn.addEventListener('click', () => {
+    banner.classList.add('hide');
+    setTimeout(() => { banner.style.display = 'none'; }, 400);
+    if (!isOpenPhase) sessionStorage.setItem(SESSION_KEY, '1');
+  });
+})();
   </script>
 </body>
 </html>
