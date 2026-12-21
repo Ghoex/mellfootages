@@ -1,0 +1,1877 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Сходка</title>
+<style>
+:root{--bg:#0b1d33;--panel:rgba(12,28,48,.9);--gold:#ffd166;--red:#e63946;--green:#2a9d8f;--text:#f1f7ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);user-select:none;-webkit-user-select:none}
+canvas#world{position:fixed;inset:0;display:block;touch-action:none}
+.hud{position:fixed;top:16px;left:10px;right:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:5}
+.pill{background:var(--panel);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:7px 13px;font-size:14px;backdrop-filter:blur(6px);white-space:nowrap}
+.btn{background:var(--red);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;cursor:pointer;font-weight:600;text-decoration:none;display:inline-block}
+.btn.alt{background:var(--green)}
+.btn.ghost{background:rgba(255,255,255,.14)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.small{padding:6px 10px;font-size:12px}
+.spacer{flex:1}
+#chat{position:fixed;right:10px;bottom:10px;width:min(340px,calc(100vw - 20px));height:300px;background:var(--panel);border-radius:14px;border:1px solid rgba(255,209,102,.25);display:flex;flex-direction:column;overflow:hidden;backdrop-filter:blur(6px);z-index:5}
+#chat.hidden{display:none}
+#chatHead{padding:6px 10px;cursor:move;background:rgba(255,255,255,.06);font-size:13px;user-select:none;-webkit-user-select:none;touch-action:none}
+#chatLog{flex:1;overflow-y:auto;padding:10px;font-size:13px;line-height:1.4}
+.msg{margin-bottom:6px;word-wrap:break-word}
+.msg b{color:var(--gold)}
+.rank{font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;color:#10202f}
+#chatNote{font-size:12px;color:#ffb4a2;padding:0 10px}
+#chatForm{display:flex;gap:6px;padding:8px;border-top:1px solid rgba(255,255,255,.1)}
+#chatInput{flex:1;background:#0a1829;color:var(--text);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:8px;font-size:14px;user-select:text;-webkit-user-select:text}
+#joy{position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);opacity:.35;transition:opacity .25s;pointer-events:none;z-index:6}
+#joy.active{opacity:1}
+#joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(255,209,102,.65);border:2px solid rgba(255,255,255,.55);pointer-events:none}
+#joyZone{position:fixed;left:0;bottom:0;width:58%;height:62%;touch-action:none;z-index:4}
+#joyZone.off,#joy.off{display:none}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+.modal-bg.open{display:flex}
+.modal{background:#14283f;border-radius:16px;padding:18px;width:min(520px,100%);max-height:86vh;overflow:auto;border:1px solid rgba(255,255,255,.12)}
+.modal label{font-size:13px;opacity:.8}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}
+.skin{background:rgba(255,255,255,.05);border-radius:12px;padding:10px;text-align:center;border:2px solid transparent}
+.skin.sel{border-color:var(--gold)}
+.skin canvas{width:72px;height:72px}
+#hotbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:5}
+.slot{position:relative;width:56px;height:56px;background:rgba(12,28,48,.9);border:2px solid rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.slot.sel{border-color:var(--gold);box-shadow:0 0 10px rgba(255,209,102,.5)}
+.slot img{width:36px;height:36px;object-fit:contain}
+.slot .key{position:absolute;top:2px;left:4px;font-size:10px;opacity:.7}
+.slot .cnt{position:absolute;bottom:2px;right:5px;font-weight:700;font-size:13px;text-shadow:0 1px 2px #000}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:rgba(20,30,45,.95);padding:10px 16px;border-radius:10px;z-index:30;display:none;font-size:14px;max-width:90vw;text-align:center}
+@media (max-width:600px){
+  #hotbar{gap:3px;bottom:8px}
+  .slot{width:36px;height:36px;border-width:1px}
+  .slot img{width:24px;height:24px}
+  .slot .key{font-size:8px;top:0;left:2px}
+  .slot .cnt{font-size:10px;right:2px;bottom:0}
+  .hud{top:8px;left:6px;right:6px;gap:5px}
+  .pill{font-size:12px;padding:5px 9px}
+  .btn{font-size:13px;padding:7px 10px}
+  #chatLog{font-size:12px}
+}
+
+/* ===== Новогодний дизайн: поверх базовых стилей ===== */
+:root{
+  --ice:#bfe6ff; --ice2:#7fc6f2; --gold2:#ffe39a; --glass:rgba(10,24,44,.72);
+  --glass-hi:rgba(255,255,255,.08); --line:rgba(191,230,255,.18);
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+html,body{background:radial-gradient(120% 90% at 50% 0%,#17365c 0%,#0b1d33 55%,#070f1e 100%)}
+body{font-family:"Segoe UI",Roboto,system-ui,sans-serif}
+::selection{background:rgba(255,209,102,.35)}
+/* Общие панели: стекло + тонкая светящаяся рамка */
+.pill{
+  background:linear-gradient(180deg,rgba(18,40,70,.85),rgba(8,20,38,.8));
+  border:1px solid var(--line); box-shadow:var(--shadow);
+  font-weight:600; letter-spacing:.2px; display:inline-flex; align-items:center; gap:6px;
+}
+.pill.gold{color:var(--gold2); border-color:rgba(255,209,102,.4); text-shadow:0 0 12px rgba(255,209,102,.35)}
+/* Кнопки: градиент, объём, плавная реакция */
+.btn{
+  background:linear-gradient(180deg,#f0505c,#c52b38);
+  box-shadow:0 6px 16px rgba(230,57,70,.35), inset 0 1px 0 rgba(255,255,255,.25);
+  transition:transform .12s ease, box-shadow .2s ease, filter .2s ease;
+  letter-spacing:.2px;
+}
+.btn:hover:not(:disabled){transform:translateY(-1px); filter:brightness(1.08); box-shadow:0 10px 22px rgba(230,57,70,.45), inset 0 1px 0 rgba(255,255,255,.3)}
+.btn:active:not(:disabled){transform:translateY(1px) scale(.98)}
+.btn.alt{background:linear-gradient(180deg,#3cb8a8,#1f8076); box-shadow:0 6px 16px rgba(42,157,143,.35), inset 0 1px 0 rgba(255,255,255,.25)}
+.btn.ghost{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06)); box-shadow:inset 0 1px 0 rgba(255,255,255,.18); border:1px solid var(--line)}
+.btn:focus-visible,.slot:focus-visible{outline:2px solid var(--gold2); outline-offset:2px}
+/* Хотбар: стеклянные слоты, у выбранного — золотое свечение */
+.slot{
+  background:linear-gradient(180deg,rgba(24,50,84,.92),rgba(8,20,38,.92));
+  border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
+  transition:transform .15s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.slot:hover{transform:translateY(-2px)}
+.slot.sel{border-color:var(--gold2); box-shadow:0 0 0 1px rgba(255,227,154,.4), 0 0 18px rgba(255,209,102,.55); transform:translateY(-3px)}
+.slot img{filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.slot .key{background:rgba(0,0,0,.35); border-radius:5px; padding:0 4px; opacity:.85}
+.slot .cnt{background:rgba(0,0,0,.45); border-radius:6px; padding:0 5px; text-shadow:none}
+/* Чат: карточка с шапкой и чистым полем ввода */
+#chat{background:linear-gradient(180deg,rgba(14,32,58,.92),rgba(7,18,34,.92)); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow)}
+#chatHead{background:linear-gradient(90deg,rgba(255,209,102,.14),rgba(255,255,255,.03)); border-bottom:1px solid var(--line); font-weight:600; letter-spacing:.2px}
+#chatLog{scrollbar-width:thin; scrollbar-color:rgba(191,230,255,.3) transparent}
+.msg{padding:5px 8px; border-radius:10px; background:rgba(255,255,255,.03); margin-bottom:5px}
+.msg:hover{background:rgba(255,255,255,.06)}
+.msg b{text-shadow:0 0 10px rgba(255,209,102,.25)}
+.rank{box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#chatForm{background:rgba(0,0,0,.18); border-top:1px solid var(--line)}
+#chatInput{border-radius:10px; transition:border-color .2s, box-shadow .2s; background:rgba(4,12,24,.85)}
+#chatInput:focus{outline:none; border-color:var(--ice2); box-shadow:0 0 0 3px rgba(127,198,242,.2)}
+/* Модалки: появление, шапка-акцент, мягкий фон */
+.modal-bg{background:radial-gradient(circle at 50% 30%,rgba(20,60,110,.45),rgba(0,0,0,.7)); backdrop-filter:blur(3px)}
+.modal-bg.open .modal{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{opacity:0; transform:translateY(10px) scale(.97)} to{opacity:1; transform:none}}
+.modal{
+  background:linear-gradient(180deg,#183556 0%,#0f2238 100%);
+  border:1px solid var(--line); border-top:3px solid var(--gold2);
+  border-radius:20px; box-shadow:0 30px 80px rgba(0,0,0,.55);
+  scrollbar-width:thin; scrollbar-color:rgba(191,230,255,.3) transparent;
+}
+.modal h2,.modal h3{margin-top:0; letter-spacing:.2px}
+.modal label{opacity:.9}
+.modal input,.modal select,.modal textarea{
+  background:rgba(4,12,24,.85); color:var(--text); border:1px solid var(--line);
+  border-radius:10px; padding:8px 10px; font-size:14px; transition:border-color .2s, box-shadow .2s;
+}
+.modal input:focus,.modal select:focus,.modal textarea:focus{outline:none; border-color:var(--ice2); box-shadow:0 0 0 3px rgba(127,198,242,.2)}
+/* Скины: карточки с подсветкой и приподниманием */
+.skins{gap:12px}
+.skin{
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));
+  border:1px solid var(--line); border-radius:16px;
+  transition:transform .18s ease, border-color .2s, box-shadow .2s;
+}
+.skin:hover{transform:translateY(-3px); border-color:var(--ice2)}
+.skin.sel{border-color:var(--gold2); box-shadow:0 0 0 1px rgba(255,227,154,.35), 0 0 22px rgba(255,209,102,.3)}
+.skin canvas{filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+/* Уведомления: выезжают сверху */
+.toast{
+  background:linear-gradient(180deg,rgba(22,44,74,.97),rgba(10,22,40,.97));
+  border:1px solid rgba(255,209,102,.35); box-shadow:var(--shadow); border-radius:14px;
+  font-weight:500; letter-spacing:.1px; animation:toastIn .3s cubic-bezier(.2,.9,.3,1.2);
+}
+@keyframes toastIn{from{opacity:0; transform:translate(-50%,-10px)} to{opacity:1; transform:translate(-50%,0)}}
+/* Джойстик: золотая ручка с мягким свечением */
+#joy{background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,.05)); border:2px solid rgba(191,230,255,.4); box-shadow:0 0 18px rgba(127,198,242,.18)}
+#joy.active{box-shadow:0 0 26px rgba(255,209,102,.3)}
+#joyKnob{background:radial-gradient(circle at 35% 30%,#ffeeb0,#ffb938 70%); box-shadow:0 4px 12px rgba(0,0,0,.35); border:none}
+/* Адаптив: на телефоне всё плотнее и читабельнее */
+@media (max-width:600px){
+  .slot{border-radius:10px}
+  .slot.sel{transform:translateY(-2px)}
+  .pill{box-shadow:none}
+}
+
+/* ===== Минималистичный слой: плоские панели, тонкие линии, SVG-иконки ===== */
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;flex:none;display:inline-block}
+.pill .ico,.btn .ico{margin-right:2px}
+:root{--m-bg:#0c1a2b;--m-panel:rgba(12,26,43,.88);--m-line:rgba(255,255,255,.09);--m-text:#eef4fb;--m-acc:#ffd166}
+html,body{background:#0a1728}
+.pill{background:var(--m-panel);border:1px solid var(--m-line);box-shadow:none;font-weight:500;color:var(--m-text);text-shadow:none;border-radius:10px}
+.pill.gold{color:var(--m-acc);border-color:rgba(255,209,102,.3);text-shadow:none}
+.btn{background:#e9eff7;color:#0b1828;box-shadow:none;font-weight:600;border-radius:10px;transition:background .15s, transform .1s}
+.btn:hover:not(:disabled){background:#fff;transform:none;filter:none;box-shadow:none}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.alt{background:var(--m-acc);color:#1a1405;box-shadow:none}
+.btn.alt:hover:not(:disabled){background:#ffe08f;box-shadow:none}
+.btn.ghost{background:transparent;color:var(--m-text);border:1px solid var(--m-line);box-shadow:none}
+.btn.ghost:hover:not(:disabled){background:rgba(255,255,255,.06);box-shadow:none}
+#hotbar{gap:6px}
+.slot{background:var(--m-panel);border:1px solid var(--m-line);border-radius:10px;box-shadow:none}
+.slot:hover{transform:none;border-color:rgba(255,255,255,.2)}
+.slot.sel{border-color:var(--m-acc);box-shadow:none;transform:none}
+.slot .ico{width:24px;height:24px;color:var(--m-text)}
+.slot .key{background:none;opacity:.5;padding:0}
+.slot .cnt{background:none;text-shadow:none}
+.slot img{filter:none}
+#chat{background:var(--m-panel);border:1px solid var(--m-line);border-radius:14px;box-shadow:none}
+#chatHead{background:none;border-bottom:1px solid var(--m-line);font-weight:600}
+#chatHead .ico{color:var(--m-acc)}
+.msg{background:none;padding:4px 2px;border-radius:0}
+.msg:hover{background:none}
+.msg b{text-shadow:none}
+#chatForm{background:none;border-top:1px solid var(--m-line)}
+#chatInput{background:rgba(0,0,0,.25);border:1px solid var(--m-line);border-radius:10px}
+#chatInput:focus{box-shadow:none;border-color:rgba(255,255,255,.3)}
+.modal-bg{background:rgba(4,10,20,.6);backdrop-filter:none}
+.modal{background:#0f1f33;border:1px solid var(--m-line);border-top:1px solid var(--m-line);border-radius:16px;box-shadow:none}
+.modal-bg.open .modal{animation:fade .15s ease-out}
+@keyframes fade{from{opacity:0} to{opacity:1}}
+.modal h2,.modal h3{font-weight:600;display:flex;align-items:center;gap:8px}
+.modal h2 .ico,.modal h3 .ico{width:20px;height:20px;color:var(--m-acc)}
+.modal input,.modal select,.modal textarea{background:rgba(0,0,0,.25);border:1px solid var(--m-line);border-radius:10px}
+.modal input:focus,.modal select:focus,.modal textarea:focus{box-shadow:none;border-color:rgba(255,255,255,.3)}
+.skin{background:rgba(255,255,255,.03);border:1px solid var(--m-line);border-radius:12px;transition:border-color .15s}
+.skin:hover{transform:none;border-color:rgba(255,255,255,.25)}
+.skin.sel{border-color:var(--m-acc);box-shadow:none}
+.skin canvas{filter:none}
+.toast{background:#0f1f33;border:1px solid var(--m-line);box-shadow:none;border-radius:10px;font-weight:500;animation:fade .2s ease-out}
+#joy{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.3);box-shadow:none}
+#joy.active{box-shadow:none;border-color:var(--m-acc)}
+#joyKnob{background:var(--m-acc);border:none;box-shadow:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3l6 8h-3l4 6H5l4-6H6z"/><path d="M12 17v4"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></symbol><symbol id="i-berry" viewBox="0 0 24 24"><circle cx="8.5" cy="14.5" r="3.5"/><circle cx="15.5" cy="14.5" r="3.5"/><circle cx="12" cy="9.5" r="3.5"/></symbol><symbol id="i-sword" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5-9 9-5-5z"/><path d="M5 19l-2 2M8 16l-3-3"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l9-4"/><circle cx="15" cy="14" r="2.5"/><path d="M7 12h3"/></symbol><symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol><symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6"/></symbol><symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/></symbol><symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-skin" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol><symbol id="i-hat" viewBox="0 0 24 24"><path d="M4 16h16"/><path d="M7 16a5 5 0 0110 0"/><path d="M12 11V5"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></symbol><symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></symbol><symbol id="i-banana" viewBox="0 0 24 24"><path d="M5 5c0 9 6 14 14 14-1-6-6-12-14-14z"/></symbol><symbol id="i-snowball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 9.5h.01M14 14h.01"/></symbol><symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-5-1 .5 1 5 1 5 1M12 9c2-4 6-4 5-1-.5 1-5 1-5 1"/></symbol><symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M14 8v10"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol><symbol id="i-seat" viewBox="0 0 24 24"><path d="M7 4v9h10V4M7 13v7M17 13v7"/></symbol></svg>
+<canvas id="world"></canvas>
+
+<div class="hud">
+  <a class="pill" href="/" style="text-decoration:none;color:inherit"><svg class="ico"><use href="#i-home"/></svg> Главная</a>
+  <div class="pill" id="pts"><svg class="ico"><use href="#i-star"/></svg> —</div>
+  <div class="pill" id="plumPill" style="display:none"><svg class="ico"><use href="#i-berry"/></svg> 0/5</div>
+  <div class="pill" id="who">Гость</div>
+  <div class="spacer"></div>
+  <button class="btn ghost" id="btnPvp" title="PvP: в тебя можно кинуть банан"><svg class="ico"><use href="#i-sword"/></svg> PvP: выкл</button>
+  <button class="btn ghost" id="btnRadio" style="display:none" title="Личное радио"><svg class="ico"><use href="#i-radio"/></svg></button>
+  <button class="btn ghost" id="btnEmote" title="Эмоции"><svg class="ico"><use href="#i-smile"/></svg></button>
+  <button class="btn ghost" id="btnMusic" title="Музыка"><svg class="ico"><use href="#i-volume"/></svg></button>
+  <button class="btn alt" id="btnShop"><svg class="ico"><use href="#i-bag"/></svg> Магазин</button>
+  <button class="btn ghost" id="btnChat"><svg class="ico"><use href="#i-chat"/></svg> Чат</button>
+  <a class="btn ghost" id="btnLogin" href="/auth" style="display:none">Войти</a>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="joyZone"></div>
+<div id="joy"><div id="joyKnob"></div></div>
+<div id="hotbar"></div>
+
+<div id="chat" class="hidden">
+  <div id="chatHead"><svg class="ico"><use href="#i-chat"/></svg> Чат <span style="opacity:.6;font-size:11px">· тяни за заголовок</span></div>
+  <div id="chatLog"></div>
+  <div id="chatNote"></div>
+  <form id="chatForm">
+    <input id="chatInput" maxlength="120" placeholder="Напиши что-нибудь..." autocomplete="off">
+    <button class="btn small" id="chatSend" type="submit"><svg class="ico"><use href="#i-send"/></svg></button>
+  </form>
+</div>
+
+<div class="modal-bg" id="shopBg">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0"><svg class="ico"><use href="#i-bag"/></svg> Магазин</h2>
+      <button class="btn ghost small" data-close><svg class="ico"><use href="#i-close"/></svg></button>
+    </div>
+    <p id="shopInfo" style="opacity:.8;font-size:14px"></p>
+    <div style="display:flex;gap:6px;margin:6px 0 4px">
+      <input id="codeInput" maxlength="64" placeholder="Введите промокод" autocomplete="off"
+             style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#0a1829;color:#f1f7ff;font-size:14px;user-select:text">
+      <button class="btn alt small" id="codeBtn">Активировать</button>
+    </div>
+    <h3 style="margin:16px 0 0"><svg class="ico"><use href="#i-skin"/></svg> Скины</h3>
+    <div class="skins" id="skins"></div>
+    <h3 style="margin:16px 0 0"><svg class="ico"><use href="#i-hat"/></svg> Шапки</h3>
+    <div class="skins" id="hats"></div>
+    <h3 style="margin:16px 0 0"><svg class="ico"><use href="#i-box"/></svg> Предметы</h3>
+    <div class="skins" id="items"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="radioBg">
+  <div class="modal" style="width:min(420px,100%)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0"><svg class="ico"><use href="#i-radio"/></svg> Радио</h2>
+      <button class="btn ghost small" data-close><svg class="ico"><use href="#i-close"/></svg></button>
+    </div>
+    <p style="font-size:13px;opacity:.8">Выберите трек. Фоновая музыка выключится, пока играет радио.</p>
+    <div id="radioList" style="display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto"></div>
+    <div id="trackUpload" style="display:none;margin-top:12px;border-top:1px solid rgba(255,255,255,.12);padding-top:10px">
+      <p style="font-size:13px;opacity:.8;margin:0 0 6px">Своя музыка (для артистов): mp3, ogg, wav, m4a, flac, aac, до 20 МБ</p>
+      <input type="file" id="trackFile" accept="audio/*" style="width:100%;margin-bottom:6px">
+      <button class="btn small" id="trackUploadBtn">⬆ Загрузить</button>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="radioStop"><svg class="ico"><use href="#i-stop"/></svg> Стоп</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="emoteBg">
+  <div class="modal" style="width:min(420px,100%)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0"><svg class="ico"><use href="#i-smile"/></svg> Эмоции</h2>
+      <button class="btn ghost small" data-close><svg class="ico"><use href="#i-close"/></svg></button>
+    </div>
+    <p style="font-size:13px;opacity:.8">Скин сменится на видео. Пошевелитесь, чтобы вернуть обычный скин.</p>
+    <div id="emoteList" style="display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn ghost" id="emoteStop">Вернуть скин</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="muteBg">
+  <div class="modal" style="width:min(380px,100%)">
+    <h3 id="muteTitle" style="margin-top:0"></h3>
+    <label>Срок</label>
+    <select id="muteMin" style="width:100%;padding:8px;border-radius:8px;margin:4px 0 10px">
+      <option value="5">5 минут</option>
+      <option value="10" selected>10 минут</option>
+      <option value="30">30 минут</option>
+      <option value="60">1 час</option>
+      <option value="1440">1 день</option>
+    </select>
+    <label>Причина</label>
+    <input id="muteReason" maxlength="200" style="width:100%;padding:8px;border-radius:8px;margin:4px 0 12px;box-sizing:border-box">
+    <p id="muteHint" style="font-size:13px;opacity:.8;min-height:18px"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn ghost" data-close>Отмена</button>
+      <button class="btn" id="muteGo">Замутить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const W = 2000, H = 1200;                         // должно совпадать с game-server.js
+const SKIN_IDS = ['player_1', 'player_2', 'player_3', 'player_4', 'player_5'];
+const SKIN_COLOR = { player_1: '#f5fbff', player_2: '#2a9d8f', player_3: '#e63946', player_4: '#a0522d', player_5: '#ffd166' };
+const RANK_COLORS = { admin: '#ffd166', senior_moderator: '#ff7b54', moderator: '#5ac8fa', junior_moderator: '#9bdc7a', user: '#cfd8e3' };
+const STAFF = ['admin', 'moderator', 'junior_moderator', 'senior_moderator'];
+const CAN_MUTE = ['admin', 'senior_moderator', 'moderator', 'junior_moderator'];
+const IMG_EXTS = ['png', 'jpeg', 'jpg', 'webp', 'gif'];
+const $ = id => document.getElementById(id);
+const U = n => `<svg class="ico"><use href="#i-${n}"/></svg>`;
+const ICON_FOR = { banana: 'banana', radio: 'radio', snowball: 'snowball', hat_1: 'hat' };
+const iconFor = it => it.icon || ICON_FOR[it.id] || 'gift';
+// ---------- сливы ----------
+let plums = [];
+const pickingIds = new Set();
+let plumImg = null;
+loadAsset('slivi', img => { plumImg = img; }, () => console.warn('slivi.png не найден в public/assets/'));
+
+// ---------- предметы: шапки, банан, личное радио ----------
+loadAsset('hat_1', img => { hatImgs.hat_1 = img; }, () => console.warn('hat_1.png не найден в public/assets/'));
+loadAsset('banana', img => { bananaImg = img; }, () => console.warn('banana.png не найден в public/assets/'));
+const hatImgs = {};
+let bananaImg = null;
+let flying = [];                  // летящие бананы (анимация)
+const seenThrows = new Set();
+let lastKnockId = 0;
+let myThrowAt = 0;
+// Концертная сцена и кресла на обычной карте (совпадает с game-server.js)
+const STAGE = { x: 870, y: 300, w: 260, h: 100 };
+const STAGE_RANGE = 520;         // на таком расстоянии от сцены концерт слышно (дальше — тишина)
+const SEATS = [];
+for (const y of [484, 542, 600]) for (let i = 0; i < 8; i++) SEATS.push({ x: 836 + i * 48, y });   // 3 ряда по 8 кресел
+let mySeat = -1;                 // номер своего кресла, -1 — стоим
+let seatSynced = false;
+let selectedSlot = -1;           // слот хотбара (0 — банан), -1 = пусто
+let mouseW = null;                // где сейчас курсор в координатах мира
+const RADIO_RANGE = 450;
+const THROW_RANGE = 320;          // должно совпадать с THROW_RANGE в game-server.js          // радиус, в котором слышно радио
+const radioAudio = new Map();     // ownerId -> Audio
+let lastServerT = 0;
+function radioPlaying() {
+    for (const a of radioAudio.values()) if (!a.paused) return true;
+    return false;
+}
+function screenToWorld(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / view.zoom + view.x, y: (e.clientY - r.top) / view.zoom + view.y };
+}
+function isTargeting() {
+    const it = slotItems()[selectedSlot];
+    return !!me && !!it && (it.id === 'banana' || it.id === 'snowball');
+}
+function playPick() {
+    const a = new Audio('/assets/slivi.mp3');
+    a.volume = 0.8;
+    a.play().catch(() => {});
+}
+
+// ---------- радио (фоновая музыка из public/assets/radio) ----------
+const bgm = new Audio();
+bgm.volume = 0.3;
+let radioTracks = [], radioIdx = -1, musicOn = true;
+function playRandomTrack() {
+    if (!radioTracks.length) return;
+    let i;
+    do { i = Math.floor(Math.random() * radioTracks.length); } while (radioTracks.length > 1 && i === radioIdx);
+    radioIdx = i;
+    bgm.src = '/assets/radio/' + encodeURIComponent(radioTracks[i]);
+    if (musicOn) bgm.play().catch(() => {});
+}
+bgm.addEventListener('ended', playRandomTrack);
+bgm.addEventListener('error', () => setTimeout(playRandomTrack, 1000)); // не открылся — следующий
+async function loadRadio() {
+    try {
+        const r = await fetch('/api/game/radio', { cache: 'no-store' });
+        const d = await r.json();
+        radioTracks = d.tracks || [];
+    } catch {}
+}
+// Браузер разрешает звук только после действия пользователя — стартуем на первом клике/нажатии
+function startMusic() {
+    if (!musicOn || !radioTracks.length || !radioPlaying()) return;
+    if (!bgm.src) playRandomTrack();
+    else if (bgm.paused) bgm.play().catch(() => {});
+}
+addEventListener('pointerdown', startMusic);
+addEventListener('keydown', startMusic);
+$('btnMusic').addEventListener('click', () => {
+    musicOn = !musicOn;
+    $('btnMusic').innerHTML = musicOn ? U('volume') : U('volume-off');
+    if (musicOn) startMusic(); else bgm.pause();
+});
+
+const SPEED = 230;                                // px/сек в мире
+
+const canvas = $('world');
+const ctx = canvas.getContext('2d');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const esc = s => String(s);
+
+let me = null;                                    // вошедший пользователь
+const players = new Map();                        // id -> { data, rx, ry }
+const local = { x: W / 2, y: H / 2 + 220, dir: 1, moving: false, kb: null };
+let dirty = true, lastSent = 0;
+const keys = {};
+const joy = { active: false, dx: 0, dy: 0 };
+const view = { zoom: 1, x: 0, y: 0, vw: 0, vh: 0, dpr: 1 };
+
+// ---------- ассеты ----------
+// Ищем файл в /assets/ с любым популярным расширением: player_1.png, player_1.jpg, background.jpeg и т.д.
+function loadAsset(name, onOk, onFail) {
+    const candidates = IMG_EXTS.map(e => `/assets/${name}.${e}`);
+    let i = 0;
+    const next = () => {
+        if (i >= candidates.length) { if (onFail) onFail(); return; }
+        const img = new Image();
+        const src = candidates[i++];
+        img.onload = () => onOk(img);
+        img.onerror = next;
+        img.src = src;
+    };
+    next();
+}
+const sprites = {};
+SKIN_IDS.forEach(id => loadAsset(id, img => { sprites[id] = img; },
+    () => console.warn(`Скин ${id} не найден в public/assets/ (ожидается ${id}.png/.jpeg/.jpg/.webp)`)));
+let mapImg = null;                                // фон карты: public/assets/background.jpeg
+loadAsset('background', img => { mapImg = img; },
+    () => console.warn('background не найден в public/assets/ — рисуется процедурная карта'));
+
+// ---------- процедурная новогодняя карта (если нет map.png) ----------
+let procMap = null;
+function drawPine(g, x, y, s) {
+    g.fillStyle = '#6b4a2e';
+    g.fillRect(x - 3 * s, y - 6 * s, 6 * s, 14 * s);
+    let base = y - 6 * s;
+    for (let k = 0; k < 3; k++) {
+        const w = (34 - k * 9) * s;
+        const top = base - (22 - k * 4) * s;
+        g.fillStyle = '#2f7a4d';
+        g.beginPath(); g.moveTo(x, top); g.lineTo(x + w, base); g.lineTo(x - w, base); g.closePath(); g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath(); g.moveTo(x, top); g.lineTo(x + w * 0.5, top + (base - top) * 0.35); g.lineTo(x - w * 0.5, top + (base - top) * 0.35); g.closePath(); g.fill();
+        base = top + 8 * s;
+    }
+}
+function drawHouse(g, x, y) {
+    g.fillStyle = '#f2e6d0'; g.fillRect(x - 50, y - 50, 100, 70);
+    g.fillStyle = '#c0392b';
+    g.beginPath(); g.moveTo(x - 62, y - 48); g.lineTo(x, y - 100); g.lineTo(x + 62, y - 48); g.closePath(); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(x - 60, y - 50, 120, 6);
+    g.fillStyle = '#5b3a1e'; g.fillRect(x - 12, y - 2, 24, 22);
+    g.fillStyle = 'rgba(255,220,120,.95)'; g.fillRect(x + 18, y - 30, 20, 18); g.fillRect(x - 38, y - 30, 20, 18);
+}
+function drawGift(g, x, y, c) {
+    g.fillStyle = c; g.fillRect(x - 12, y - 12, 24, 24);
+    g.fillStyle = '#fff'; g.fillRect(x - 2, y - 12, 4, 24); g.fillRect(x - 12, y - 2, 24, 4);
+}
+function buildProcMap() {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const grad = g.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#eef6ff'); grad.addColorStop(1, '#c4d9f0');
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 260; i++) {                                  // сугробы
+        g.fillStyle = `rgba(255,255,255,${0.25 + rnd() * 0.4})`;
+        g.beginPath(); g.ellipse(rnd() * W, rnd() * H, 20 + rnd() * 60, 8 + rnd() * 22, 0, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = 'rgba(175,195,220,.85)'; g.lineWidth = 46; g.lineCap = 'round';   // дорожка
+    g.beginPath(); g.moveTo(0, H * 0.8); g.quadraticCurveTo(W * 0.5, H * 0.45, W, H * 0.7); g.stroke();
+    g.fillStyle = '#9fd3ef'; g.beginPath(); g.ellipse(360, 300, 150, 90, 0, 0, Math.PI * 2); g.fill();  // пруд
+    g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 3; g.stroke();
+    [[1500, 180], [1700, 330], [220, 930], [1620, 930], [900, 160]].forEach(([x, y]) => drawHouse(g, x, y));
+    for (let i = 0; i < 80; i++) {                                   // ёлки
+        const x = rnd() * W, y = rnd() * H;
+        if (Math.abs(x - W / 2) < 260 && Math.abs(y - H / 2) < 220) continue;
+        drawPine(g, x, y, 0.8 + rnd() * 0.6);
+    }
+    drawPine(g, W / 2, H / 2 + 60, 3.2);                              // главная ёлка
+    for (let i = 0; i < 40; i++) {                                    // огоньки на ёлке
+        g.fillStyle = ['#e63946', '#ffd166', '#5ac8fa', '#ffffff'][i % 4];
+        g.beginPath(); g.arc(W / 2 + (rnd() - 0.5) * 120, H / 2 - 40 + rnd() * 170, 4, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#ffd166';                                          // звезда
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? 8 : 18, a = -Math.PI / 2 + i * Math.PI / 5;
+        g.lineTo(W / 2 + Math.cos(a) * r, H / 2 - 150 + Math.sin(a) * r);
+    }
+    g.closePath(); g.fill();
+    const giftColors = ['#e63946', '#2a9d8f', '#ffd166', '#7b2cbf'];
+    for (let i = 0; i < 16; i++) {                                    // подарки
+        drawGift(g, W / 2 + (rnd() - 0.5) * 460, H / 2 + 150 + rnd() * 110, giftColors[i % 4]);
+    }
+    return c;
+}
+function getProcMap() { return procMap || (procMap = buildProcMap()); }
+
+// ---------- рисование игрока ----------
+function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+function drawFallback(c, id) {                    // снеговик, если картинки скина нет
+    c.fillStyle = SKIN_COLOR[id] || '#fff';
+    c.strokeStyle = '#10202f'; c.lineWidth = 2;
+    c.beginPath(); c.arc(0, -44, 14, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.arc(0, -18, 20, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#10202f'; c.fillRect(-6, -48, 3, 3); c.fillRect(3, -48, 3, 3);
+}
+function wrapText(text, max) {
+    const words = text.split(' '), lines = [];
+    let cur = '';
+    for (const w of words) {
+        if ((cur + ' ' + w).trim().length > max) { if (cur) lines.push(cur); cur = w; }
+        else cur = (cur + ' ' + w).trim();
+    }
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+}
+function drawPlayer(x, y, p, t, isMe) {
+    const sit = p.seat != null && p.seat >= 0;
+    const moving = !!p.moving && !sit, dir = p.dir || 1, S = 64;
+    const sway = moving ? Math.sin(t * 11) * 0.14 : 0;     // покачивание влево-вправо
+    const bob = moving ? Math.abs(Math.sin(t * 11)) * -5 : 0; // подпрыгивание шага
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(20,40,70,.25)';                  // тень
+    ctx.beginPath(); ctx.ellipse(x, y, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.translate(x, y + bob + (sit ? 12 : 0));
+    ctx.rotate(sway);
+    ctx.scale(dir, 1);
+    const img = sprites[p.skin];
+    const vid = p.emote ? getEmoteVideo(p.emote) : null;
+    const keyed = vid ? getKeyedEmote(p.emote) : null;
+    if (keyed) ctx.drawImage(keyed, -S / 2, -S, S, S);
+    else if (img) ctx.drawImage(img, -S / 2, -S, S, S);
+    else drawFallback(ctx, p.skin || 'player_1');
+    if (p.hat && hatImgs[p.hat]) ctx.drawImage(hatImgs[p.hat], -24, -S - 10, 48, 48);
+    ctx.restore();
+
+    // ник и ранг
+    const tagY = y + bob - S - 6;
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    const rank = p.label || 'Игрок';
+    const name = (p.username || '') + (p.is_verified ? ' ✔' : '') + (p.pvp ? ' ⚔' : '');
+    const rw = ctx.measureText(rank).width + 14;
+    const nw = ctx.measureText(name).width + 14;
+    const gap = 4, bx = x - (rw + gap + nw) / 2;
+    rr(bx, tagY - 10, rw, 20, 7);
+    ctx.fillStyle = RANK_COLORS[p.role] || '#cfd8e3'; ctx.fill();
+    ctx.fillStyle = '#10202f';
+    ctx.fillText(rank, bx + rw / 2, tagY);
+    rr(bx + rw + gap, tagY - 10, nw, 20, 7);
+    ctx.fillStyle = 'rgba(8,18,32,.8)'; ctx.fill();
+    if (isMe) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.fillStyle = '#fff';
+    ctx.fillText(name, bx + rw + gap + nw / 2, tagY);
+
+    // комментарий над головой
+    if (p.bubble && p.bubble.left > 0) {
+        ctx.font = '500 13px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        const lines = wrapText(p.bubble.text, 26);
+        const lh = 17, pad = 8;
+        const w = Math.max(60, ...lines.map(l => ctx.measureText(l).width)) + pad * 2;
+        const h = lines.length * lh + pad * 2;
+        const bxx = x - w / 2, byy = tagY - 16 - h;
+        ctx.globalAlpha = clamp(p.bubble.left / 800, 0, 1);
+        rr(bxx, byy, w, h, 10);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x - 6, byy + h); ctx.lineTo(x, byy + h + 7); ctx.lineTo(x + 6, byy + h); ctx.fill();
+        ctx.fillStyle = '#10202f';
+        lines.forEach((l, i) => ctx.fillText(l, bxx + pad, byy + pad + lh * i + lh / 2));
+        ctx.globalAlpha = 1;
+    }
+}
+
+function drawWorld(t) {
+    frameStamp++;
+    const z = view.zoom, d = view.dpr;
+    ctx.setTransform(d * z, 0, 0, d * z, -view.x * d * z, -view.y * d * z);
+    ctx.fillStyle = '#bcd4ea';
+    ctx.fillRect(view.x - 50, view.y - 50, view.vw / z + 100, view.vh / z + 100);
+    ctx.drawImage(mapImg || getProcMap(), 0, 0, W, H);
+    drawStage(t);
+    for (const p of plums) {                                          // сливы на земле
+        const bob = Math.sin(t * 3 + p.id) * 3;
+        ctx.fillStyle = 'rgba(20,40,70,.22)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 14, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+        if (plumImg) ctx.drawImage(plumImg, p.x - 22, p.y - 22 + bob, 44, 44);
+        else { ctx.fillStyle = '#6a2c91'; ctx.beginPath(); ctx.arc(p.x, p.y + bob, 14, 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    drawFlying(performance.now());
+    if (isTargeting()) {                                              // подсказка броска
+        ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+        ctx.beginPath(); ctx.arc(local.x, local.y, THROW_RANGE, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        if (mouseW) {
+            ctx.globalAlpha = 0.85;
+            const aimItem = slotItems()[selectedSlot];
+            if (aimItem && aimItem.id === 'snowball') {                 // прицел снежка — белый шар
+                ctx.fillStyle = '#f4f9ff'; ctx.strokeStyle = 'rgba(120,150,190,.9)'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(mouseW.x, mouseW.y, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            } else if (bananaImg) {                                      // прицел банана
+                ctx.drawImage(bananaImg, mouseW.x - 16, mouseW.y - 16, 32, 32);
+            }
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mouseW.x, mouseW.y, 3, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+    drawFootprints(t);
+    drawSnowMarks();
+    const list = [...players.values()].sort((a, b) => a.ry - b.ry);
+    for (const e of list) {
+        if (me && e.data.id === me.id) continue;
+        drawPlayer(e.rx, e.ry, e.data, t, false);
+    }
+    if (me) {
+        const srv = players.get(me.id)?.data || {};
+        drawPlayer(local.x, local.y, {
+            ...srv,
+            username: me.username, label: me.label, role: me.role,
+            is_verified: me.is_verified, skin: me.skin,
+            moving: local.moving, dir: local.dir, seat: mySeat >= 0 ? mySeat : null,
+        }, t, true);
+    }
+    drawWorldSnow(lastDt, t);
+    drawSplats(performance.now());
+}
+
+// ---------- снег и гирлянда (экранные слои) ----------
+const flakes = Array.from({ length: 110 }, () => ({
+    x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5,
+    s: 18 + Math.random() * 40, ph: Math.random() * 6.28,
+}));
+function drawGarland(t) {
+    const d = view.dpr;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    // гирлянда по верху
+    const cols = ['#e63946', '#ffd166', '#2a9d8f', '#5ac8fa'];
+    ctx.strokeStyle = 'rgba(20,90,50,.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(view.vw, 4); ctx.stroke();
+    for (let x = 0, i = 0; x < view.vw; x += 22, i++) {
+        const on = (Math.floor(t * 3 + i) % 3) !== 0;
+        ctx.globalAlpha = on ? 1 : 0.3;
+        ctx.fillStyle = cols[i % 4];
+        ctx.beginPath(); ctx.arc(x + 11, 9, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+}
+
+// ---------- камера и управление ----------
+function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    view.vw = innerWidth; view.vh = innerHeight; view.dpr = dpr;
+    canvas.width = innerWidth * dpr;
+    canvas.height = innerHeight * dpr;
+    canvas.style.width = innerWidth + 'px';
+    canvas.style.height = innerHeight + 'px';
+    view.zoom = clamp(Math.min(innerWidth / 1000, innerHeight / 600), 0.5, 1.2);
+}
+addEventListener('resize', resize);
+resize();
+
+function updateCam() {
+    const vw = view.vw / view.zoom, vh = view.vh / view.zoom;
+    view.x = vw >= W ? -(vw - W) / 2 : clamp(local.x - vw / 2, 0, W - vw);
+    view.y = vh >= H ? -(vh - H) / 2 : clamp(local.y - vh / 2, 0, H - vh);
+}
+
+addEventListener('keydown', e => {
+    const tag = e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    keys[e.code] = true;
+    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); });
+
+function inputVec() {
+    let x = 0, y = 0;
+    if (keys.KeyA || keys.ArrowLeft) x--;
+    if (keys.KeyD || keys.ArrowRight) x++;
+    if (keys.KeyW || keys.ArrowUp) y--;
+    if (keys.KeyS || keys.ArrowDown) y++;
+    if (joy.active) { x = joy.dx; y = joy.dy; }
+    let len = Math.hypot(x, y);
+    if (len < 0.15) { x = 0; y = 0; len = 0; }
+    else if (len > 1) { x /= len; y /= len; len = 1; }
+    return { x, y, len };
+}
+
+// Джойстик: всегда виден; в покое полупрозрачный в левом нижнем углу, при касании — яркий и под пальцем
+const joyZone = $('joyZone'), joyEl = $('joy'), knob = $('joyKnob');
+const JOY_R = 56;                    // радиус хода ручки, px
+let joyId = null, joyCx = 0, joyCy = 0;
+const touchUI = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0 || 'ontouchstart' in window || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+if (!touchUI) { joyZone.classList.add('off'); joyEl.classList.add('off'); }
+function joyHome() {
+    const r = joyZone.getBoundingClientRect();
+    joyEl.style.left = (r.left + 90) + 'px';
+    joyEl.style.top = (r.bottom - 110) + 'px';
+}
+function joyRest() {
+    joyEl.classList.remove('active');
+    knob.style.transform = '';
+    joyHome();
+}
+joyRest();
+addEventListener('resize', () => { if (joyId === null) joyHome(); });
+function moveJoy(e) {
+    let dx = e.clientX - joyCx, dy = e.clientY - joyCy;
+    const len = Math.hypot(dx, dy);
+    const k = len > JOY_R ? JOY_R / len : 1;
+    dx *= k; dy *= k;
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+    let vx = dx / JOY_R, vy = dy / JOY_R;
+    if (Math.hypot(vx, vy) < 0.12) { vx = 0; vy = 0; }      // мёртвая зона — не дёргает персонажа от дрожи пальца
+    joy.dx = vx; joy.dy = vy;
+}
+joyZone.addEventListener('pointerdown', e => {
+    if (joyId !== null) return;
+    e.preventDefault();
+    joyId = e.pointerId;
+    try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
+    joyCx = e.clientX; joyCy = e.clientY;
+    joyEl.style.left = joyCx + 'px';
+    joyEl.style.top = joyCy + 'px';
+    joyEl.classList.add('active');
+    joy.active = true;
+    moveJoy(e);
+});
+joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) moveJoy(e); });
+const endJoy = e => {
+    if (e.pointerId !== joyId) return;
+    joyId = null; joy.active = false; joy.dx = joy.dy = 0;
+    joyRest();
+};
+joyZone.addEventListener('pointerup', endJoy);
+joyZone.addEventListener('pointercancel', endJoy);
+
+// Сбор сливы: подошли вплотную — подбираем автоматически
+async function pickPlum(id) {
+    pickingIds.add(id);
+    try {
+        const r = await fetch(`/api/game/plums/${id}/pick`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) {
+            playPick();
+            if (me) { me.plums = d.collected; me.points = d.points; }
+            if (d.reward) toast(`Собрано 5 слив! Награда: +${d.reward} очков`);
+            renderHud();
+        }
+    } catch {}
+    finally { pickingIds.delete(id); }
+}
+function checkPlums() {
+    for (const p of plums) {
+        if (pickingIds.has(p.id)) continue;
+        if (Math.hypot(p.x - local.x, p.y - local.y) < 55) { pickPlum(p.id); break; }
+    }
+}
+
+// ---------- эмоции (видео вместо скина) ----------
+const emoteVideos = new Map();   // имя файла -> <video>, каждое видео загружено один раз
+function getEmoteVideo(file) {
+    let v = emoteVideos.get(file);
+    if (!v) {
+        v = document.createElement('video');
+        v.src = `/assets/${encodeURIComponent(file)}`;
+        v.loop = true; v.muted = true; v.playsInline = true; v.autoplay = true;
+        emoteVideos.set(file, v);
+        v.play().catch(() => {});
+    }
+    return v;
+}
+// Удаляем фон видео прямо в игре. Фон определяем по углам кадра (зелёный, чёрный, любой),
+// и всё, что близко к нему по цвету, становится прозрачным — включая оттенки.
+let frameStamp = 0;                 // меняется каждый кадр, чтобы обрабатывать видео один раз за кадр
+const KEY_TOL = 85;                 // насколько близко к цвету фона, чтобы пиксель стал прозрачным (0–441)
+const keyedCache = new Map();       // файл -> { canvas, ctx, stamp }
+function getKeyedEmote(file) {
+    const v = getEmoteVideo(file);
+    if (v.readyState < 2) return null;
+    let c = keyedCache.get(file);
+    if (!c) {
+        const cv = document.createElement('canvas');
+        cv.width = 128; cv.height = 128;
+        c = { canvas: cv, ctx: cv.getContext('2d', { willReadFrequently: true }), stamp: -1 };
+        keyedCache.set(file, c);
+    }
+    if (c.stamp === frameStamp) return c.canvas;
+    c.stamp = frameStamp;
+    c.ctx.clearRect(0, 0, 128, 128);
+    c.ctx.drawImage(v, 0, 0, 128, 128);
+    const img = c.ctx.getImageData(0, 0, 128, 128);
+    const d = img.data;
+    // цвет фона — среднее по четырём углам
+    let br = 0, bg = 0, bb = 0;
+    for (const [x, y] of [[3, 3], [124, 3], [3, 124], [124, 124]]) {
+        const k = (y * 128 + x) * 4;
+        br += d[k]; bg += d[k + 1]; bb += d[k + 2];
+    }
+    br /= 4; bg /= 4; bb /= 4;
+    for (let i = 0; i < d.length; i += 4) {
+        const dr = d[i] - br, dg = d[i + 1] - bg, db = d[i + 2] - bb;
+        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+        if (dist < KEY_TOL) d[i + 3] = 0;
+        else if (dist < KEY_TOL * 1.4) d[i + 3] = Math.round((dist - KEY_TOL) / (KEY_TOL * 0.4) * 255);   // мягкий край
+    }
+    c.ctx.putImageData(img, 0, 0);
+    return c.canvas;
+}
+async function openEmotes() {
+    $('emoteBg').classList.add('open');
+    const list = $('emoteList');
+    list.innerHTML = '';
+    let emotes = [];
+    try { emotes = (await (await fetch('/api/game/emotes', { cache: 'no-store' })).json()).emotes || []; } catch {}
+    if (!emotes.length) list.textContent = 'В папке public/assets пока нет видео (.mp4 / .webm)';
+    for (const em of emotes) {
+        const b = document.createElement('button');
+        b.className = 'btn ghost';
+        b.style.textAlign = 'left';
+        b.textContent = em.name;
+        b.onclick = () => setEmote(em.file);
+        list.appendChild(b);
+        getEmoteVideo(em.file);            // подгружаем заранее, чтобы включалось сразу
+    }
+}
+async function setEmote(file) {
+    if (!me) return toast('Войдите, чтобы показать эмоцию');
+    const r = await fetch('/api/game/emote', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Не получилось');
+    $('emoteBg').classList.remove('open');
+    toast(file ? 'Эмоция включена. Пошевелитесь, чтобы вернуть скин' : 'Скин вернулся');
+}
+$('btnEmote').addEventListener('click', () => { if (me) openEmotes(); else toast('Войдите, чтобы показывать эмоции'); });
+$('emoteStop').addEventListener('click', () => setEmote(null));
+
+// ---------- снег на карте, следы, снежки ----------
+const SNOW_PICK_RANGE = 150;        // должно совпадать с game-server.js
+let lastDt = 0;
+const worldSnow = Array.from({ length: 260 }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    s: 25 + Math.random() * 35, ph: Math.random() * 6.28, r: 1.2 + Math.random() * 2.2,
+}));
+function drawWorldSnow(dt, t) {
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (const f of worldSnow) {
+        f.y += f.s * dt;
+        f.x += Math.sin(f.ph + t * 0.8) * 12 * dt;
+        if (f.y > H) { f.y = -10; f.x = Math.random() * W; }
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+    }
+}
+// Следы: каждые ~22 px шага ставится след (левый/правый), исчезает через 25 сек
+const footprints = [];
+const walkers = new Map();          // id -> { x, y, acc, side }
+const FOOT_LIFE = 25;
+function updateFootprints(t) {
+    const list = [];
+    if (me) list.push({ id: me.id, x: local.x, y: local.y, moving: local.moving && mySeat < 0 });
+    for (const e of players.values()) {
+        if (me && e.data.id === me.id) continue;
+        list.push({ id: e.data.id, x: e.rx, y: e.ry, moving: !!e.data.moving && e.data.seat == null });
+    }
+    for (const w of list) {
+        let st = walkers.get(w.id);
+        if (!st) { st = { x: w.x, y: w.y, acc: 0, side: 1 }; walkers.set(w.id, st); }
+        const d = Math.hypot(w.x - st.x, w.y - st.y);
+        st.x = w.x; st.y = w.y;
+        if (!w.moving || d > 60) continue;           // стоит или телепорт — следа нет
+        st.acc += d;
+        if (st.acc >= 22) {
+            st.acc = 0; st.side = -st.side;
+            footprints.push({ x: w.x + st.side * 5, y: w.y + 8, t });
+        }
+    }
+    while (footprints.length && (t - footprints[0].t > FOOT_LIFE || footprints.length > 500)) footprints.shift();
+}
+function drawFootprints(t) {
+    for (const f of footprints) {
+        const a = 0.55 * (1 - (t - f.t) / FOOT_LIFE);
+        ctx.fillStyle = `rgba(90,120,165,${a})`;
+        ctx.beginPath(); ctx.ellipse(f.x, f.y, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
+    }
+}
+// Брызги снега там, где в игрока попал снежок
+const splats = [];
+const SNOW_MARK_LIFE = 20000;         // должно совпадать с game-server.js
+let snowMarks = [];                   // следы от попаданий, приходят с сервера
+function drawSnowMarks() {
+    for (const m of snowMarks) {
+        const age = lastServerT - m.at;
+        if (age < 0 || age > SNOW_MARK_LIFE) continue;
+        const a = 0.9 * (1 - age / SNOW_MARK_LIFE);
+        ctx.fillStyle = `rgba(255,255,255,${a})`;
+        ctx.beginPath(); ctx.ellipse(m.x, m.y + 6, 20, 9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(190,215,240,${a})`;
+        for (let i = 0; i < 4; i++) {
+            ctx.beginPath(); ctx.arc(m.x + Math.cos(m.id + i * 1.6) * 14, m.y + 6 + Math.sin(m.id + i * 2.3) * 5, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+}
+const snowSeen = new Map();         // id -> последний id попадания, который мы уже показали
+function checkSnowHits(list, serverT) {
+    for (const p of list) {
+        if (!p.snowHit) continue;
+        if (snowSeen.get(p.id) === p.snowHit.id) continue;
+        snowSeen.set(p.id, p.snowHit.id);
+        if (serverT - p.snowHit.at < 1500) splats.push({ x: p.x, y: p.y, t0: performance.now() });
+    }
+}
+function drawSplats(now) {
+    ctx.fillStyle = '#ffffff';
+    for (const s of splats) {
+        const k = (now - s.t0) / 600;
+        if (k >= 1) continue;
+        ctx.globalAlpha = 1 - k;
+        for (let i = 0; i < 5; i++) {
+            ctx.beginPath();
+            ctx.arc(s.x + Math.cos(i * 1.3) * (10 + k * 18), s.y - 14 + Math.sin(i * 2.1) * (8 + k * 10), 4 + 4 * (1 - k), 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    ctx.globalAlpha = 1;
+    while (splats.length && now - splats[0].t0 > 600) splats.shift();
+}
+async function pickSnow(x, y) {
+    if (!me) return;
+    const r = await fetch('/api/game/snow/pick', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: Math.round(x), y: Math.round(y) }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { if (r.status !== 429) toast(d.error || 'Не получилось слепить'); return; }
+    me.items = { ...(me.items || {}), snowball: d.snowballs };
+    renderHud();
+}
+async function throwSnow(x, y) {
+    if (!me) return;
+    if (Date.now() - myThrowAt < 700) return;
+    myThrowAt = Date.now();
+    const r = await fetch('/api/game/snow/throw', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: Math.round(x), y: Math.round(y) }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Не получилось бросить');
+    me.items = { ...(me.items || {}), snowball: d.snowballs };
+    if (d.snowballs < 1) selectedSlot = -1;
+    seenThrows.add(d.throwId);
+    flying.push({ fx: local.x, fy: local.y, tx: d.landX, ty: d.landY, t0: performance.now(), snow: true });
+    renderHud();
+    if (d.hit) setTimeout(() => toast(`Снежок попал в ${d.hit.username}`), 450);
+}
+
+// ---------- бананы, PvP, личное радио ----------
+function drawFlying(now) {
+    flying = flying.filter(f => now - f.t0 < 500);
+    for (const f of flying) {
+        const k = (now - f.t0) / 500;
+        const x = f.fx + (f.tx - f.fx) * k;
+        const y = f.fy + (f.ty - f.fy) * k - Math.sin(k * Math.PI) * 60;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(k * 10);
+        if (f.snow) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); }
+        else if (bananaImg) ctx.drawImage(bananaImg, -16, -16, 32, 32);
+        else { ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+    }
+}
+async function throwAt(x, y) {
+    if (!me) return toast('Войдите, чтобы играть');
+    const sel = slotItems()[selectedSlot];
+    if (sel && sel.id === 'snowball') return throwSnow(x, y);
+    if ((me.items?.banana || 0) < 1) { selectedSlot = -1; renderHotbar(); return toast('Нет бананов. Купите в магазине'); }
+    if (Date.now() - myThrowAt < 1000) return;
+    myThrowAt = Date.now();
+    const r = await fetch('/api/game/throw', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: Math.round(x), y: Math.round(y) }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Не получилось бросить');
+    me.items.banana = d.bananas;
+    if (d.bananas < 1) selectedSlot = -1;
+    // Полёт начинаем сразу, без ожидания опроса сервера
+    seenThrows.add(d.throwId);
+    flying.push({ fx: local.x, fy: local.y, tx: d.landX, ty: d.landY, t0: performance.now() });
+    renderHud();
+    // Отметка о попадании — когда банан долетит
+    if (d.hit) setTimeout(() => toast(d.hit.knocked ? `Попал в ${d.hit.username} — его откинуло!` : `Попал в ${d.hit.username}`), 450);
+}
+// Что показываем в инвентаре: название, emoji и можно ли складывать в стопку
+const ITEM_INFO = {
+    banana: { name: 'Банан', icon: 'banana', stackable: true },
+    radio: { name: 'Радио', icon: 'radio', stackable: false },
+    snowball: { name: 'Снежок', icon: 'snowball', stackable: true },
+};
+// Список того, что есть у игрока, в порядке слотов
+function slotItems() {
+    const items = (me && me.items) || {};
+    return Object.keys(ITEM_INFO)
+        .filter(id => (items[id] || 0) > 0)
+        .map(id => ({ id, qty: items[id], ...ITEM_INFO[id] }));
+}
+function selectSlot(i) {
+    const it = slotItems()[i];
+    if (!it) return;
+    if (it.id === 'banana' || it.id === 'snowball') {   // режим броска
+        selectedSlot = selectedSlot === i ? -1 : i;
+        renderHotbar();
+        return;
+    }
+    selectedSlot = -1;
+    renderHotbar();
+    if (it.id === 'radio') return openRadio();
+    toast(`${it.name} — лежит в инвентаре`);
+}
+function renderHotbar() {
+    const bar = $('hotbar');
+    const list = slotItems();
+    bar.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+        const it = list[i];
+        const slot = document.createElement('div');
+        slot.className = 'slot' + (i === selectedSlot ? ' sel' : '');
+        if (it) {
+            slot.title = it.name + (it.stackable || it.qty > 1 ? ` ×${it.qty}` : '');
+            const im = document.createElement('img');
+            im.src = `/assets/${it.id}.png`;
+            im.onerror = () => {
+                const em = document.createElement('span');
+                em.innerHTML = `<svg class="ico" style="width:26px;height:26px"><use href="#i-${iconFor(it)}"/></svg>`;
+                im.replaceWith(em);
+            };
+            slot.appendChild(im);
+            if (it.stackable || it.qty > 1) {
+                const c = document.createElement('span');
+                c.className = 'cnt';
+                c.textContent = it.qty;
+                slot.appendChild(c);
+            }
+        }
+        const k = document.createElement('span');
+        k.className = 'key';
+        k.textContent = i + 1;
+        slot.appendChild(k);
+        slot.addEventListener('click', () => selectSlot(i));
+        bar.appendChild(slot);
+    }
+}
+async function togglePvp() {
+    if (!me) return toast('Войдите, чтобы включить PvP');
+    const r = await fetch('/api/game/pvp', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ on: !me.pvp }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Ошибка');
+    me.pvp = d.pvp;
+    renderHud();
+    toast(d.pvp ? 'PvP включён: в тебя могут кинуть банан' : 'PvP выключен');
+}
+async function openRadio() {
+    $('radioBg').classList.add('open');
+    $('trackUpload').style.display = me && me.canPerform ? 'block' : 'none';
+    const list = $('radioList');
+    list.innerHTML = '';
+    let tracks = [];
+    try { tracks = (await (await fetch('/api/game/tracks', { cache: 'no-store' })).json()).tracks || []; } catch {}
+    if (!tracks.length) list.textContent = 'Треков пока нет';
+    for (const tr of tracks) {
+        const b = document.createElement('button');
+        b.className = 'btn ghost';
+        b.style.textAlign = 'left';
+        b.innerHTML = U('play'); b.append(document.createTextNode(' ' + tr.name));
+        b.onclick = () => setRadio(tr.filename, tr.name);
+        list.appendChild(b);
+    }
+}
+async function setRadio(file, name) {
+    const r = await fetch('/api/game/radio', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Не удалось включить радио');
+    toast(file ? `Радио: ${name}` : 'Радио выключено');
+    if (file) $('radioBg').classList.remove('open');
+}
+$('radioStop').addEventListener('click', () => setRadio(null));
+$('trackUploadBtn').addEventListener('click', async () => {
+    const f = $('trackFile').files[0];
+    if (!f) return toast('Выберите аудиофайл');
+    const fd = new FormData();
+    fd.append('track', f);
+    toast('⬆ Загружаем…');
+    const r = await fetch('/api/game/track', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Не загрузилось');
+    $('trackFile').value = '';
+    toast(`Загружено: ${d.name}`);
+    openRadio();
+});
+
+// Если игрок стоит на сцене — его радио слышно как концерт всем в большом радиусе
+function radioSource(e) {
+    const inStage = e.rx >= STAGE.x && e.rx <= STAGE.x + STAGE.w && e.ry >= STAGE.y && e.ry <= STAGE.y + STAGE.h;
+    if (inStage) return { x: STAGE.x + STAGE.w / 2, y: STAGE.y + STAGE.h / 2, range: STAGE_RANGE };
+    return { x: e.rx, y: e.ry, range: RADIO_RANGE };
+}
+// Где сейчас должен быть трек: время от старта, по модулю длины (трек зациклен)
+function radioPos(a, serverT, startedAt) {
+    let p = Math.max(0, (serverT - startedAt) / 1000);
+    if (isFinite(a.duration) && a.duration > 0) p = p % a.duration;
+    return p;
+}
+// Сообщаем серверу длительность трека (один раз на файл) — чтобы он выключил радио по окончании
+const reportedDur = new Set();
+function reportDuration(file, dur) {
+    if (!file || !(dur > 0) || reportedDur.has(file)) return;
+    reportedDur.add(file);
+    fetch('/api/game/track/duration', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file, duration: dur }),
+    }).catch(() => {});
+}
+// Слышим радио других игроков в радиусе. Трек синхронизируем по времени сервера.
+function syncRadios(serverT) {
+    lastServerT = serverT;
+    if (!me) return;
+    const audible = new Set();
+    for (const e of players.values()) {
+        const r = e.data.radio;
+        if (!r) continue;
+        const src = radioSource(e);
+        const dist = Math.hypot(src.x - local.x, src.y - local.y);
+        if (dist > src.range) continue;
+        audible.add(e.data.id);
+        let a = radioAudio.get(e.data.id);
+        if (!a) {
+            a = new Audio();
+            a.loop = true;
+            a.onloadedmetadata = () => {
+                a.currentTime = radioPos(a, lastServerT, Number(a.dataset.start || 0));
+                reportDuration(a.dataset.file, a.duration);
+            };
+            a.onerror = () => console.warn('Радио не загрузилось:', a.dataset.file);
+            radioAudio.set(e.data.id, a);
+        }
+        if (a.dataset.file !== r.file) {
+            a.dataset.file = r.file;
+            a.dataset.start = String(r.startedAt);
+            a.src = `/api/game/audio/${encodeURIComponent(r.file)}`;
+        }
+        const pos = radioPos(a, serverT, r.startedAt);
+        // Подгоняем позицию не чаще раза в 2 сек и только при заметном расхождении
+        if (a.readyState >= 1 && Math.abs(a.currentTime - pos) > 2 && Date.now() - (a.lastSeekAt || 0) > 2000) {
+            a.currentTime = pos;
+            a.lastSeekAt = Date.now();
+        }
+        a.volume = clamp(0.9 * (1 - dist / src.range), 0, 1);
+        if (a.paused) a.play().catch(() => {});
+    }
+    for (const [id, a] of radioAudio) {
+        if (audible.has(id)) continue;
+        a.pause();
+        if (!players.get(id)?.data.radio) radioAudio.delete(id);
+    }
+    // Пока слышно радио — фоновая музыка на паузе
+    if (audible.size) { if (!bgm.paused) bgm.pause(); }
+    else if (musicOn && bgm.paused && bgm.src) bgm.play().catch(() => {});
+}
+$('btnRadio').addEventListener('click', openRadio);
+$('btnPvp').addEventListener('click', togglePvp);
+addEventListener('keydown', e => {
+    if (!/^Digit[1-9]$/.test(e.code) || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    selectSlot(Number(e.code.slice(5)) - 1);
+});
+
+// ---------- концерт и кресла ----------
+let lastNote = 0;
+let notes = [];
+// Кто сейчас играет на сцене: название трека и исполнитель (или null)
+function stageConcert() {
+    for (const e of players.values()) {
+        const r = e.data.radio;
+        if (!r) continue;
+        if (e.rx >= STAGE.x && e.rx <= STAGE.x + STAGE.w && e.ry >= STAGE.y && e.ry <= STAGE.y + STAGE.h) {
+            return { track: String(r.file).replace(/\.[^.]+$/, ''), who: e.data.username };
+        }
+    }
+    return null;
+}
+// Кресло: деревянная спинка, бордовая подушка на сиденье, ножки и тень
+function drawChair(x, y) {
+    ctx.fillStyle = 'rgba(20,30,50,.22)';
+    ctx.beginPath(); ctx.ellipse(x, y + 3, 24, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3d2412';                                   // задние ножки
+    ctx.fillRect(x - 17, y - 22, 4, 24); ctx.fillRect(x + 13, y - 22, 4, 24);
+    const wood = ctx.createLinearGradient(x - 20, 0, x + 20, 0); // спинка
+    wood.addColorStop(0, '#6b4220'); wood.addColorStop(0.5, '#a0692f'); wood.addColorStop(1, '#6b4220');
+    ctx.fillStyle = wood; rr(x - 18, y - 56, 36, 36, 6); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(x - 13, y - 46, 26, 3);   // планка
+    ctx.fillStyle = '#4a2c15'; ctx.fillRect(x - 13, y - 36, 26, 2);
+    const vel = ctx.createLinearGradient(0, y - 24, 0, y - 12);  // подушка
+    vel.addColorStop(0, '#c0394b'); vel.addColorStop(1, '#8a1f30');
+    ctx.fillStyle = vel; rr(x - 20, y - 24, 40, 12, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(x - 14, y - 22, 28, 2);
+    ctx.fillStyle = '#4a2c15';                                   // передние ножки
+    ctx.fillRect(x - 18, y - 12, 5, 14); ctx.fillRect(x + 13, y - 12, 5, 14);
+}
+
+function drawStage(t) {
+    const c = stageConcert();
+    const on = !!c;
+    const cx = STAGE.x + STAGE.w / 2, sy = STAGE.y, sh = STAGE.h;
+    const hue = (t * 25) % 360;
+
+    // мягкое свечение вокруг сцены
+    const glow = ctx.createRadialGradient(cx, sy + 60, 10, cx, sy + 60, 300);
+    glow.addColorStop(0, on ? 'rgba(255,95,162,.2)' : 'rgba(255,209,102,.08)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow; ctx.fillRect(cx - 300, sy - 200, 600, 560);
+
+    // ковровая дорожка к креслам
+    const carpet = ctx.createLinearGradient(0, sy + sh, 0, 580);
+    carpet.addColorStop(0, '#8e1b2f'); carpet.addColorStop(1, '#5e0f1f');
+    ctx.fillStyle = carpet; ctx.fillRect(cx - 70, sy + sh, 140, 250);
+    ctx.fillStyle = '#e0b04a'; ctx.fillRect(cx - 70, sy + sh, 3, 250); ctx.fillRect(cx + 67, sy + sh, 3, 250);
+
+    // LED-экран задника
+    const ledW = STAGE.w, ledH = 110, ledX = STAGE.x, ledY = sy - ledH - 2;
+    ctx.fillStyle = '#07060f'; ctx.fillRect(ledX - 4, ledY - 4, ledW + 8, ledH + 8);
+    const cols = 12, rows = 5, cw = (ledW - 8) / cols, rh = (ledH - 8) / rows;
+    for (let r = 0; r < rows; r++) {
+        for (let k = 0; k < cols; k++) {
+            const v = 0.5 + 0.5 * Math.sin(t * 2.2 + k * 0.6 + r * 0.9);
+            const light = on ? 35 + 30 * v : 22 + 14 * v;
+            ctx.fillStyle = `hsl(${(hue + k * 18 + r * 12) % 360}, 90%, ${light}%)`;
+            ctx.fillRect(ledX + 4 + k * cw, ledY + 4 + r * rh, cw - 3, rh - 3);
+        }
+    }
+
+    // ферма с лампочками и прожекторами
+    ctx.fillStyle = '#2b2b38'; ctx.fillRect(STAGE.x - 42, sy - 134, STAGE.w + 84, 6);
+    for (let i = 0; i < 16; i++) {
+        const x = STAGE.x - 38 + i * ((STAGE.w + 76) / 15);
+        ctx.fillStyle = `hsl(${(i * 40 + hue) % 360}, 100%, ${on ? 72 : 55}%)`;
+        ctx.beginPath(); ctx.arc(x, sy - 131, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    const beamCols = ['255,95,162', '255,209,102', '90,200,250', '155,220,122'];
+    for (let i = 0; i < 4; i++) {
+        const sx = STAGE.x + 26 + i * (STAGE.w - 52) / 3;
+        const ang = Math.sin(t * (on ? 1.5 : 0.7) + i * 1.7) * (on ? 0.55 : 0.3);
+        const tx = sx + Math.sin(ang) * 200;
+        const k = on ? 1 : 0.5;
+        const g = ctx.createLinearGradient(sx, sy - 128, tx, sy + sh);
+        g.addColorStop(0, `rgba(${beamCols[i]},${0.42 * k})`);
+        g.addColorStop(1, `rgba(${beamCols[i]},0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(sx - 4, sy - 126); ctx.lineTo(sx + 4, sy - 126);
+        ctx.lineTo(tx + 62, sy + sh); ctx.lineTo(tx - 62, sy + sh);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = `rgb(${beamCols[i]})`;
+        ctx.beginPath(); ctx.arc(sx, sy - 126, 5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // вывеска над фермой
+    ctx.font = '800 20px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = on ? '#ff5fa2' : '#ffd166';
+    ctx.shadowBlur = on ? 22 : 10;
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText('КОНЦЕРТ', cx, sy - 152);
+    ctx.shadowBlur = 0;
+
+    // подиум из досок с золотым краем
+    const pf = ctx.createLinearGradient(0, sy, 0, sy + sh);
+    pf.addColorStop(0, '#8a5630'); pf.addColorStop(1, '#4a2a12');
+    ctx.fillStyle = pf; ctx.fillRect(STAGE.x, sy, STAGE.w, sh);
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1;
+    for (let y = sy + 12; y < sy + sh; y += 14) {
+        ctx.beginPath(); ctx.moveTo(STAGE.x, y); ctx.lineTo(STAGE.x + STAGE.w, y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(STAGE.x, sy, STAGE.w, 16);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(STAGE.x - 4, sy + sh - 4, STAGE.w + 8, 5);
+
+    // пятна света на полу сцены
+    for (let i = 0; i < 4; i++) {
+        const sx = STAGE.x + 26 + i * (STAGE.w - 52) / 3;
+        const ang = Math.sin(t * (on ? 1.5 : 0.7) + i * 1.7) * (on ? 0.55 : 0.3);
+        const px = sx + Math.sin(ang) * 200 * 0.6;
+        ctx.fillStyle = `rgba(${beamCols[i]},${on ? 0.22 : 0.1})`;
+        ctx.beginPath(); ctx.ellipse(px, sy + sh - 14, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // бархатные кулисы по бокам
+    const curtain = (x0) => {
+        const w = 40;
+        const cg = ctx.createLinearGradient(x0, 0, x0 + w, 0);
+        cg.addColorStop(0, '#4f0c1a'); cg.addColorStop(0.5, '#a71e34'); cg.addColorStop(1, '#4f0c1a');
+        ctx.fillStyle = cg; ctx.fillRect(x0, sy - 134, w, sh + 176);
+        ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 2;
+        for (let f = 1; f < 4; f++) {
+            ctx.beginPath(); ctx.moveTo(x0 + f * w / 4, sy - 130); ctx.lineTo(x0 + f * w / 4, sy + sh + 40); ctx.stroke();
+        }
+        ctx.fillStyle = '#e0b04a'; ctx.fillRect(x0 - 3, sy - 134, w + 6, 6);           // ламбрекен
+        ctx.beginPath(); ctx.arc(x0 + w / 2, sy + 8, 5, 0, Math.PI * 2); ctx.fill();   // подхват
+        ctx.fillRect(x0 + w / 2 - 1, sy + 13, 2, 12);
+    };
+    curtain(STAGE.x - 44);
+    curtain(STAGE.x + STAGE.w + 4);
+
+    // колонки за кулисами: пульсируют во время концерта
+    const spk = (x) => {
+        ctx.fillStyle = '#17161f'; rr(x, sy + 10, 30, 86, 4); ctx.fill();
+        ctx.fillStyle = '#2e2c3a'; rr(x + 3, sy + 13, 24, 80, 3); ctx.fill();
+        for (const cy of [sy + 38, sy + 74]) {
+            ctx.fillStyle = '#0b0a10';
+            ctx.beginPath(); ctx.arc(x + 15, cy, 9, 0, Math.PI * 2); ctx.fill();
+            const pulse = on ? 0.5 + 0.5 * Math.sin(t * 8 + cy) : 0.2;
+            ctx.fillStyle = `rgba(90,200,250,${0.35 + 0.6 * pulse})`;
+            ctx.beginPath(); ctx.arc(x + 15, cy, 4 + 2 * pulse, 0, Math.PI * 2); ctx.fill();
+        }
+    };
+    spk(STAGE.x - 84); spk(STAGE.x + STAGE.w + 54);
+
+    // эквалайзер на краю сцены
+    for (let i = 0; i < 16; i++) {
+        const h = on ? 6 + 20 * Math.abs(Math.sin(t * 6 + i * 0.7)) : 3;
+        ctx.fillStyle = `hsl(${(i * 22 + t * 60) % 360}, 90%, 60%)`;
+        ctx.fillRect(STAGE.x + 12 + i * 15, sy + sh - h - 9, 9, h);
+    }
+
+    // конфетти над сценой во время концерта
+    if (on) {
+        for (let i = 0; i < 40; i++) {
+            const x = STAGE.x + ((i * 71) % STAGE.w);
+            const y = sy - 120 + ((t * 70 + i * 37) % 250);
+            ctx.fillStyle = `hsl(${(i * 43 + hue) % 360}, 90%, 65%)`;
+            ctx.fillRect(x, y, 4, 7);
+        }
+    }
+
+    // ноты над сценой
+    if (on && t - lastNote > 0.45) {
+        notes.push({ x: cx + (Math.random() - 0.5) * 200, y: sy - 20, born: t });
+        lastNote = t;
+    }
+    notes = notes.filter(n => t - n.born < 1.8);
+    ctx.font = '20px system-ui, sans-serif';
+    for (const n of notes) {
+        const k = (t - n.born) / 1.8;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('♪', n.x, n.y - k * 70);
+    }
+    ctx.globalAlpha = 1;
+
+    // подпись: что играет
+    const label = on ? `Сейчас играет: ${c.track} · ${c.who}` : 'Встаньте на сцену и включите радио — будет концерт';
+    ctx.font = '700 13px system-ui, sans-serif';
+    const lw = ctx.measureText(label).width + 18;
+    rr(cx - lw / 2, sy + sh + 4, lw, 22, 8);
+    ctx.fillStyle = 'rgba(10,6,20,.8)'; ctx.fill();
+    ctx.fillStyle = on ? '#ffd166' : '#ffffff';
+    ctx.fillText(label, cx, sy + sh + 15);
+
+    // кресла — по порядку рядов, чтобы передние были поверх задних
+    for (const s of [...SEATS].sort((a, b) => a.y - b.y)) drawChair(s.x, s.y);
+}
+
+async function toggleSeat(i) {
+    if (!me) return toast('Войдите, чтобы сесть');
+    const want = mySeat === i ? null : i;
+    const r = await fetch('/api/game/seat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seat: want }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Не получилось сесть');
+    if (d.seat == null) { mySeat = -1; return toast('Вы встали'); }
+    mySeat = d.seat;
+    local.x = d.x; local.y = d.y;
+    toast('Вы сели. Чтобы встать — пойдите или нажмите на кресло ещё раз');
+}
+
+// ---------- цикл кадров ----------
+let lastFrame = performance.now();
+function frame(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (me) {
+        const v = inputVec();
+        local.moving = v.len > 0;
+        if (local.moving && mySeat >= 0) mySeat = -1;                       // пошёл — встал
+        if (mySeat >= 0) { local.x = SEATS[mySeat].x; local.y = SEATS[mySeat].y; local.moving = false; }
+        if (local.moving) {
+            local.x = clamp(local.x + v.x * SPEED * dt, 0, W);
+            local.y = clamp(local.y + v.y * SPEED * dt, 0, H);
+            if (Math.abs(v.x) > 0.2) local.dir = v.x < 0 ? -1 : 1;
+        }
+        if (local.kb && local.kb.left > 0) {
+            local.x = clamp(local.x + local.kb.vx * dt, 0, W);
+            local.y = clamp(local.y + local.kb.vy * dt, 0, H);
+            local.kb.left -= dt;
+        }
+    } else {
+        local.moving = false;
+    }
+    if (me) checkPlums();
+    for (const e of players.values()) {
+        const k = Math.min(1, dt * 12);
+        e.rx += (e.data.x - e.rx) * k;
+        e.ry += (e.data.y - e.ry) * k;
+    }
+    updateCam();
+    const t = now / 1000;
+    lastDt = dt;
+    updateFootprints(t);
+    drawWorld(t);
+    drawGarland(t);
+    requestAnimationFrame(frame);
+}
+
+// Отправка позиции: ~9 раз в секунду при движении, раз в 3 сек в простое (heartbeat)
+setInterval(() => {
+    if (!me || me.banned) return;
+    const idle = Date.now() - lastSent > 3000;
+    if (!local.moving && !dirty && !idle) return;
+    dirty = local.moving;
+    lastSent = Date.now();
+    fetch('/api/game/move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: Math.round(local.x), y: Math.round(local.y), dir: local.dir, moving: local.moving }),
+    }).catch(() => {});
+}, 110);
+
+// ---------- данные с сервера ----------
+async function pollState() {
+    try {
+        const r = await fetch('/api/game/state', { cache: 'no-store' });
+        const d = await r.json();
+        const seen = new Set();
+        for (const p of d.players) {
+            seen.add(p.id);
+            const e = players.get(p.id);
+            if (e) e.data = p;
+            else players.set(p.id, { data: p, rx: p.x, ry: p.y });
+        }
+        for (const id of [...players.keys()]) if (!seen.has(id)) players.delete(id);
+        plums = d.plums || [];
+        syncRadios(d.t);
+        checkSnowHits(d.players, d.t);
+        snowMarks = d.snowMarks || [];
+        for (const th of d.throws || []) {
+            if (seenThrows.has(th.id)) continue;
+            seenThrows.add(th.id);
+            flying.push({ fx: th.fromX, fy: th.fromY, tx: th.toX, ty: th.toY, t0: performance.now(), snow: th.kind === 'snow' });
+        }
+        if (seenThrows.size > 200) seenThrows.clear();
+        // Откидывание: сервер прислал новый knock для нас — применяем его локально
+        const mine = me && d.players.find(p => p.id === me.id);
+        if (mine && mine.knock && mine.knock.id !== lastKnockId) {
+            lastKnockId = mine.knock.id;
+            mySeat = -1;                                                    // откинуло — встал
+            local.kb = { vx: mine.knock.dx / 0.35, vy: mine.knock.dy / 0.35, left: 0.35 };
+        }
+    } catch {}
+}
+
+async function loadMe() {
+    try {
+        const r = await fetch('/api/game/me', { cache: 'no-store' });
+        const d = await r.json();
+        if (!d.loggedIn) me = null;
+        else {
+            if (!me) dirty = true;
+            me = { ...d.user, points: d.points, skin: d.skin, muted: d.muted, plums: d.plums, hat: d.hat, pvp: d.pvp, items: d.items || {}, canPerform: !!d.canPerform };
+            if (!seatSynced) {
+                seatSynced = true;
+                mySeat = d.seat ?? -1;
+                if (mySeat >= 0) { local.x = SEATS[mySeat].x; local.y = SEATS[mySeat].y; }
+            }
+        }
+    } catch {}
+    renderHud();
+    renderChatState();
+}
+
+function renderHud() {
+    $('who').textContent = me ? `${me.label}: ${me.username}` : 'Гость — войдите, чтобы играть';
+    $('pts').innerHTML = U('star') + (me ? ` ${me.points} очков` : ' —');
+    $('btnLogin').style.display = me ? 'none' : 'inline-block';
+    $('plumPill').style.display = me ? 'inline-block' : 'none';
+    $('plumPill').innerHTML = U('berry') + ` ${me ? (me.plums || 0) : 0}/5`;
+    $('btnPvp').innerHTML = U('sword') + (me && me.pvp ? ' PvP: вкл' : ' PvP: выкл');
+    $('btnPvp').style.background = me && me.pvp ? 'var(--red)' : '';
+    renderHotbar();
+    $('btnRadio').style.display = me && (me.items?.radio || me.canPerform) ? 'inline-block' : 'none';
+}
+
+function renderChatState() {
+    const input = $('chatInput'), note = $('chatNote');
+    const muteUntil = me && me.muted ? new Date(me.muted.until) : null;
+    const muted = muteUntil && muteUntil > new Date();
+    if (!me) { input.disabled = true; input.placeholder = 'Войдите, чтобы писать'; note.textContent = ''; }
+    else if (me.banned) { input.disabled = true; input.placeholder = 'Аккаунт заблокирован'; note.textContent = ''; }
+    else if (muted) {
+        input.disabled = true; input.placeholder = 'Вы в муте';
+        note.textContent = `Мут до ${muteUntil.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` +
+            (me.muted.reason ? `. Причина: ${me.muted.reason}` : '');
+    } else { input.disabled = false; input.placeholder = 'Напиши что-нибудь...'; note.textContent = ''; }
+    $('chatSend').disabled = input.disabled;
+}
+
+// ---------- чат ----------
+let lastChatId = 0;
+const shownMsg = new Set();
+function addChat(m) {
+    if (shownMsg.has(m.id)) return;
+    shownMsg.add(m.id);
+    if (m.id > lastChatId) lastChatId = m.id;
+    const log = $('chatLog');
+    const row = document.createElement('div');
+    row.className = 'msg';
+    const tag = document.createElement('span');
+    tag.className = 'rank';
+    tag.textContent = m.label;
+    tag.style.background = RANK_COLORS[m.role] || '#cfd8e3';
+    const nick = document.createElement('b');
+    nick.textContent = ' ' + m.username + ': ';
+    const txt = document.createElement('span');
+    txt.textContent = m.text;
+    row.append(tag, nick, txt);
+    log.appendChild(row);
+    while (log.children.length > 200) log.removeChild(log.firstChild);
+}
+async function loadChat() {
+    try {
+        const r = await fetch(lastChatId ? `/api/game/chat?after=${lastChatId}` : '/api/game/chat', { cache: 'no-store' });
+        if (!r.ok) return;
+        const list = await r.json();
+        const log = $('chatLog');
+        const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+        list.forEach(addChat);
+        if (list.length && (nearBottom || !lastChatId)) log.scrollTop = log.scrollHeight;
+    } catch {}
+}
+$('chatForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const input = $('chatInput');
+    const text = input.value.trim();
+    if (!text || !me) return;
+    const r = await fetch('/api/game/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+        toast(d.error || 'Не отправилось');
+        if (r.status === 403) loadMe();
+        return;
+    }
+    input.value = '';
+    addChat(d.message);
+    const log = $('chatLog');
+    log.scrollTop = log.scrollHeight;
+});
+
+// ---------- магазин скинов ----------
+function drawSkinPreview(c, id) {
+    c.clearRect(0, 0, 72, 72);
+    c.save();
+    c.translate(36, 70);
+    const img = sprites[id];
+    if (img) c.drawImage(img, -32, -64, 64, 64);
+    else drawFallback(c, id);
+    c.restore();
+}
+async function openShop() {
+    $('shopBg').classList.add('open');
+    await renderShop();
+}
+async function renderShop() {
+    renderShopExtras();
+    const r = await fetch('/api/game/skins', { cache: 'no-store' });
+    const d = await r.json();
+    $('shopInfo').textContent = me
+        ? `У вас ${d.points} очков. Скины покупаются за очки.`
+        : 'Войдите, чтобы покупать скины.';
+    const box = $('skins');
+    box.innerHTML = '';
+    for (const s of d.items) {
+        const card = document.createElement('div');
+        card.className = 'skin' + (s.selected ? ' sel' : '');
+        const cv = document.createElement('canvas');
+        cv.width = 72; cv.height = 72;
+        drawSkinPreview(cv.getContext('2d'), s.id);
+        const nm = document.createElement('div');
+        nm.style.margin = '6px 0';
+        nm.textContent = s.name;
+        const btn = document.createElement('button');
+        btn.className = 'btn small';
+        btn.style.width = '100%';
+        if (!me) { btn.textContent = 'Войти'; btn.disabled = true; }
+        else if (s.selected) { btn.textContent = 'Надет'; btn.disabled = true; }
+        else if (s.owned) {
+            btn.textContent = 'Надеть';
+            btn.className = 'btn alt small';
+            btn.onclick = () => selectSkin(s.id);
+        } else {
+            btn.textContent = s.price ? `Купить · ${s.price} оч.` : 'Купить';
+            btn.disabled = d.points < s.price;
+            btn.onclick = () => buySkin(s.id);
+        }
+        card.append(cv, nm, btn);
+        box.appendChild(card);
+    }
+}
+// ---------- шапки и предметы в магазине ----------
+async function renderShopExtras() {
+    try {
+        const r = await fetch('/api/game/shop', { cache: 'no-store' });
+        const d = await r.json();
+        $('hats').innerHTML = '';
+        $('items').innerHTML = '';
+        for (const h of d.hats) $('hats').appendChild(shopCard(h, d.points));
+        for (const it of d.items) $('items').appendChild(shopCard(it, d.points));
+    } catch {}
+}
+function shopCard(it, points) {
+    const qty = it.qty || 0;
+    const isHat = it.kind === 'hat';
+    const card = document.createElement('div');
+    card.className = 'skin' + (isHat && it.equipped ? ' sel' : '');
+    const pic = document.createElement('img');
+    pic.style.cssText = 'width:72px;height:72px;object-fit:contain';
+    pic.src = `/assets/${it.id}.png`;
+    pic.onerror = () => {
+        const s = document.createElement('div');
+        s.style.cssText = 'height:72px;display:flex;align-items:center;justify-content:center';
+        s.innerHTML = `<svg class="ico" style="width:44px;height:44px"><use href="#i-${iconFor(it)}"/></svg>`;
+        pic.replaceWith(s);
+    };
+    const nm = document.createElement('div');
+    nm.style.margin = '6px 0';
+    nm.textContent = it.name + (it.stackable && qty ? ` · x${qty}` : '');
+    const btn = document.createElement('button');
+    btn.className = 'btn small';
+    btn.style.width = '100%';
+    if (!me) { btn.textContent = 'Войти'; btn.disabled = true; }
+    else if (isHat && qty > 0) {
+        btn.className = it.equipped ? 'btn ghost small' : 'btn alt small';
+        btn.textContent = it.equipped ? 'Снять' : 'Надеть';
+        btn.onclick = () => equipHat(it.equipped ? null : it.id);
+    } else if (!it.stackable && qty > 0) { btn.textContent = 'Куплено'; btn.disabled = true; }
+    else {
+        btn.textContent = `Купить · ${it.price} оч.`;
+        btn.disabled = points < it.price;
+        btn.onclick = () => buyShopItem(it.id);
+    }
+    card.append(pic, nm, btn);
+    return card;
+}
+async function buyShopItem(id) {
+    const r = await fetch(`/api/game/shop/${id}/buy`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Не удалось купить');
+    toast('Куплено!');
+    await loadMe();
+    renderShop();
+}
+async function equipHat(id) {
+    const r = await fetch('/api/game/hat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Ошибка');
+    if (me) me.hat = d.hat;
+    await loadMe();
+    renderShop();
+}
+
+async function buySkin(id) {
+    const r = await fetch(`/api/game/skins/${id}/buy`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || 'Не удалось купить'); return; }
+    toast('Скин куплен! Теперь можно надеть.');
+    await selectSkin(id, true);
+}
+async function selectSkin(id, silent) {
+    const r = await fetch(`/api/game/skins/${id}/select`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || 'Не удалось надеть'); return; }
+    if (me) me.skin = id;
+    if (!silent) toast('Скин надет');
+    loadMe();
+    renderShop();
+}
+
+// ---------- модерация: мут по клику на игрока ----------
+let muteTarget = null;
+function openMute(p) {
+    muteTarget = p;
+    const blocked = p.role === 'admin' || (STAFF.includes(p.role) && me.role === 'junior_moderator');
+    $('muteTitle').textContent = `Мут: ${p.username}`;
+    $('muteHint').textContent = p.role === 'admin'
+        ? 'Администратора замутить нельзя.'
+        : (blocked ? 'Младший модератор не может мутить сотрудников.' : '');
+    $('muteGo').disabled = blocked;
+    $('muteBg').classList.add('open');
+}
+$('muteGo').addEventListener('click', async () => {
+    if (!muteTarget) return;
+    const r = await fetch(`/api/game/mute/${muteTarget.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ minutes: Number($('muteMin').value), reason: $('muteReason').value }),
+    });
+    const d = await r.json().catch(() => ({}));
+    toast(r.ok ? `${muteTarget.username} в муте` : (d.error || 'Ошибка'));
+    if (r.ok) {
+        $('muteBg').classList.remove('open');
+        $('muteReason').value = '';
+    }
+});
+canvas.addEventListener('pointermove', e => { mouseW = screenToWorld(e); });
+canvas.addEventListener('pointerdown', e => {
+    if (isTargeting()) { const w = screenToWorld(e); throwAt(w.x, w.y); return; }
+    if (me) {
+        const w = screenToWorld(e);
+        const i = SEATS.findIndex(s => Math.hypot(s.x - w.x, s.y - 8 - w.y) < 30);
+        if (i >= 0) { toggleSeat(i); return; }
+    }
+    if (me && !isTargeting()) {                          // клик по снегу рядом — слепить снежок
+        const w = screenToWorld(e);
+        if (Math.hypot(w.x - local.x, w.y - local.y) <= SNOW_PICK_RANGE) pickSnow(w.x, w.y);
+    }
+    if (!me || !CAN_MUTE.includes(me.role)) return;
+    const r = canvas.getBoundingClientRect();
+    const wx = (e.clientX - r.left) / view.zoom + view.x;
+    const wy = (e.clientY - r.top) / view.zoom + view.y;
+    let best = null, bd = 60;
+    for (const en of players.values()) {
+        if (en.data.id === me.id) continue;
+        const d = Math.hypot(en.rx - wx, en.ry - 32 - wy);
+        if (d < bd) { bd = d; best = en.data; }
+    }
+    if (best) openMute(best);
+});
+
+// ---------- общие мелочи ----------
+let toastT;
+function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { el.style.display = 'none'; }, 2600);
+}
+document.querySelectorAll('[data-close]').forEach(b => {
+    b.addEventListener('click', () => b.closest('.modal-bg').classList.remove('open'));
+});
+$('btnShop').addEventListener('click', openShop);
+$('btnChat').addEventListener('click', () => $('chat').classList.toggle('hidden'));
+if (innerWidth >= 700) $('chat').classList.remove('hidden');
+
+// ---------- промокоды в магазине ----------
+async function redeemCode() {
+    const input = $('codeInput');
+    const code = input.value.trim();
+    if (!code) return toast('Введите код');
+    if (!me) return toast('Войдите, чтобы активировать код');
+    const r = await fetch('/api/game/code', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(d.error || 'Код не сработал');
+    input.value = '';
+    toast(`Код активирован: +${d.points} очков`);
+    await loadMe();
+    renderShop();
+}
+$('codeBtn').addEventListener('click', redeemCode);
+$('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') redeemCode(); });
+
+// ---------- перетаскивание чата (позиция сохраняется) ----------
+(() => {
+    const box = $('chat'), head = $('chatHead');
+    function placeChat(x, y) {
+        const w = box.offsetWidth || 340, h = box.offsetHeight || 300;
+        x = clamp(x, 0, Math.max(0, innerWidth - w));
+        y = clamp(y, 0, Math.max(0, innerHeight - h));
+        box.style.left = x + 'px';
+        box.style.top = y + 'px';
+        box.style.right = 'auto';
+        box.style.bottom = 'auto';
+    }
+    try {
+        const pos = JSON.parse(localStorage.getItem('chatPos') || 'null');
+        if (pos) placeChat(pos.x, pos.y);
+    } catch {}
+    let drag = null;
+    head.addEventListener('pointerdown', e => {
+        const r = box.getBoundingClientRect();
+        drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+        head.setPointerCapture(e.pointerId);
+    });
+    head.addEventListener('pointermove', e => {
+        if (drag) placeChat(e.clientX - drag.dx, e.clientY - drag.dy);
+    });
+    const end = () => {
+        if (!drag) return;
+        drag = null;
+        const r = box.getBoundingClientRect();
+        try { localStorage.setItem('chatPos', JSON.stringify({ x: r.left, y: r.top })); } catch {}
+    };
+    head.addEventListener('pointerup', end);
+    head.addEventListener('pointercancel', end);
+    addEventListener('resize', () => {
+        if (box.style.left) placeChat(parseFloat(box.style.left), parseFloat(box.style.top));
+    });
+})();
+
+// ---------- запуск ----------
+loadMe();
+loadChat();
+loadRadio();
+pollState();
+setInterval(pollState, 150);
+setInterval(loadChat, 2000);
+setInterval(loadMe, 15000);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
