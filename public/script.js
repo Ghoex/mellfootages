@@ -185,15 +185,7 @@ function t(key) {
     return (translations[currentLang] && translations[currentLang][key]) || translations.en[key] || key;
 }
 // codes
-const inputcodes = document.getElementById("Codes")
-inputcodes.addEventListener("keydown", async () => {
-  if (inputcodes.value === "123") {
-    console.log("test")
-  } else if(inputcodes.value === "13") {
-    console.log("1")
-  }
 
-})
 // ================= STATE =================
 let currentLang = localStorage.getItem('app_lang') || 'ru';
 let rawVideos = [];

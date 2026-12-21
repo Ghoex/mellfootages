@@ -75,97 +75,6 @@
       box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
       overflow: hidden;
     }
-/* ============ Нижний промо-баннер ============ */
-    .promo-bottom {
-     position: fixed;
-    left: 50%;
-    bottom: 12px;
-    transform: translateX(-50%) translateY(140%);
-    width: min(560px, calc(100vw - 20px));
-    z-index: 90;
-    padding: 2px;                       /* толщина радужной обводки */
-    border-radius: 18px;
-    background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe600, #38d996, #3da5ff, #9b5cff, #ff3b3b);
-    background-size: 300% 100%;
-    animation: promoRainbow 6s linear infinite, promoIn 0.6s cubic-bezier(.2,.8,.2,1) forwards;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
-}
-.promo-bottom.hide { animation: promoOut 0.4s ease forwards; }
-
-@keyframes promoRainbow {
-  to { background-position: 300% 0; }
-}
-@keyframes promoIn {
-  to { transform: translateX(-50%) translateY(0); }
-}
-@keyframes promoOut {
-  to { transform: translateX(-50%) translateY(160%); opacity: 0; }
-}
-
-.promo-inner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 40px 14px 16px;
-  border-radius: 16px;
-  background: var(--surface);
-  color: var(--text);
-}
-.promo-text { flex: 1; min-width: 0; }
-.promo-title {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  margin-bottom: 4px;
-}
-.promo-title span { color: var(--accent); }
-.promo-sub {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.45;
-}
-.promo-timer {
-  display: inline-flex;
-  gap: 6px;
-  margin-top: 6px;
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent);
-}
-.promo-bot {
-  display: inline-block;
-  margin-top: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent);
-  text-decoration: none;
-}
-.promo-bot:hover { text-decoration: underline; }
-
-.promo-close {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-.promo-close:hover { background: var(--elev); color: var(--text); }
-
-@media (max-width: 420px) {
-  .promo-title { font-size: 13px; }
-  .promo-timer { font-size: 12px; }
-}
     /* ============ Шапка ============ */
     .topbar {
       position: sticky; top: 0; z-index: 30;
@@ -216,17 +125,6 @@
     }
     .lang-opt .opt-mark { opacity: 0; font-weight: 700; }
     .lang-opt.active .opt-mark { opacity: 1; }
-
-    /* ============ TG-баннер ============ */
-    .tg-banner {
-      display: flex; align-items: center; gap: 10px;
-      margin: 10px 12px 0; padding: 10px 12px;
-      background: var(--elev); border: 1px solid rgba(240, 180, 41, 0.35);
-      border-radius: 14px; font-size: 12.5px; color: var(--muted);
-    }
-    .tg-banner b { color: var(--text); display: block; margin-bottom: 2px; font-size: 13px; }
-    .tg-banner .tg-grow { flex: 1; min-width: 0; }
-    .tg-banner .btn { flex-shrink: 0; }
 
     /* ============ Уведомления ============ */
     .notif-box { margin: 10px 12px 0; }
@@ -797,59 +695,44 @@
       .brand-btn { font-size: 16px; }
     }
 
-/* ============ Полноэкранный баннер при входе ============ */
-#fs-banner {
-  position: fixed; inset: 0; z-index: 99000;
-  display: none; align-items: center; justify-content: center;
-  padding: 20px;
-  background: rgba(5, 6, 9, 0.88);
-  backdrop-filter: blur(8px);
-  animation: fsFadeIn 0.35s ease;
-}
-#fs-banner.open { display: flex; }
-#fs-banner.hide { opacity: 0; transition: opacity 0.3s; }
-@keyframes fsFadeIn { from { opacity: 0; } to { opacity: 1; } }
-.fs-banner-card {
-  position: relative;
-  width: 100%; max-width: 560px; max-height: 90vh;
-  overflow-y: auto;
-  background: var(--elev); color: var(--text);
-  border: 1px solid var(--line); border-radius: 20px;
-  padding: 28px 24px 22px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
-  animation: fsPop 0.4s cubic-bezier(.2,.8,.2,1);
-}
-@keyframes fsPop {
-  from { transform: translateY(14px) scale(0.98); opacity: 0; }
-  to   { transform: none; opacity: 1; }
-}
-.fs-banner-img {
-  display: block; width: 100%; max-height: 260px;
-  object-fit: cover; border-radius: 14px; margin-bottom: 16px;
-}
-.fs-banner-img[hidden] { display: none; }
-.fs-banner-title {
-  font-size: 22px; font-weight: 800; letter-spacing: -0.02em;
-  margin-bottom: 12px; line-height: 1.25;
-}
-.fs-banner-text {
-  font-size: 14.5px; line-height: 1.6; color: var(--muted);
-  white-space: pre-line; margin-bottom: 22px;
-}
-.fs-banner-btn {
-  width: 100%; border: none; border-radius: var(--btn-radius);
-  background: var(--accent); color: #fff;
-  padding: 12px; font-size: 14px; font-weight: 700;
-  cursor: pointer; font-family: inherit;
-}
-.fs-banner-btn:hover { filter: brightness(1.08); }
-.fs-banner-x {
-  position: absolute; top: 10px; right: 10px;
-  width: 32px; height: 32px; border: none; border-radius: 9px;
-  background: transparent; color: var(--muted);
-  font-size: 18px; cursor: pointer; display: grid; place-items: center;
-}
-.fs-banner-x:hover { background: var(--elev); color: var(--text); }
+    /* ============ ТЕЛЕФОН (≤ 600px) ============ */
+    @media (max-width: 600px) {
+      .topbar { height: 52px; padding: 0 8px; }
+      .burger, .topbar-right .ghost-btn { width: 40px; height: 40px; }
+      .brand-btn { font-size: 16px; padding: 6px 8px; }
+      .pop { left: 0; }
+      .pop.right { right: 0; }
+      .main { padding: 12px 10px calc(32px + var(--safe-b)); }
+      .grid { gap: 10px; }
+      .stat-row { grid-template-columns: repeat(2, 1fr); }
+      input, select, textarea { font-size: 16px; }
+      .action-btn { width: 36px; height: 36px; }
+      .chip { padding: 8px 14px; }
+      .btn { min-height: 38px; }
+      .sort-opt { padding: 14px 10px; }
+      .mode-opt, .lang-opt, .nav-row { padding: 12px 10px; }
+    }
+    @media (hover: none) {
+      body.hover-lift .card:hover,
+      body.hover-scale .card:hover,
+      body.hover-glow .card:hover,
+      body.anim-expressive .card:hover { transform: none; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); border-color: var(--line); }
+    }
+    /* ============ ПК (≥ 900px) ============ */
+    @media (min-width: 900px) {
+      .shell { max-width: 1320px; }
+      body.phone-mode .shell { max-width: 400px; }
+      .topbar { padding: 0 18px; height: 58px; }
+      .drawer { width: 290px; }
+      .main { padding: 20px 24px 60px; }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+      body.density-compact .grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+      body.density-large .grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+      body.view-list .grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    }
+    @media (min-width: 1400px) {
+      .grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+    }
   </style>
 </head>
 <body>
@@ -957,6 +840,9 @@
           <button class="nav-row" data-go="shop" type="button">
             <span class="nav-row-l"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span data-i18n="navShop">магазин</span></span>
           </button>
+          <a class="nav-row" href="/game">
+            <span class="nav-row-l"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2.5 10.798 2.5 12c0 1.635.2 3.105.5 4.5C3.5 17.5 4.5 19 6.5 19c1.5 0 2.5-1 4-1h3c1.5 0 2.5 1 4 1 2 0 3-1.5 3.5-2.5.3-1.395.5-2.865.5-4.5 0-1.202-.104-2.584-.505-3.258-.007-.051-.011-.1-.017-.152A4 4 0 0 0 17.32 5z"/></svg><span data-i18n="navGame">игра</span></span>
+          </a>
         </nav>
       </div>
 
@@ -1286,32 +1172,6 @@
   </div>
 
   <div class="toast-container" id="toast-container"></div>
-
-  <!-- ================= Полноэкранный баннер при входе ================= -->
-  <div id="fs-banner" role="dialog" aria-modal="true" aria-labelledby="fs-banner-title">
-    <div class="fs-banner-card">
-      <button class="fs-banner-x" id="fs-banner-x" type="button" aria-label="Закрыть">&#10005;</button>
-      <img class="fs-banner-img" id="fs-banner-img" alt="" hidden>
-      <div class="fs-banner-title" id="fs-banner-title"></div>
-      <div class="fs-banner-text" id="fs-banner-text"></div>
-      <button class="fs-banner-btn" id="fs-banner-btn" type="button"></button>
-    </div>
-  </div>
-            <!-- ================= Нижний промо-баннер ================= -->
-<div class="promo-bottom" id="promoBottom" style="display:none;">
-  <div class="promo-inner">
-    <div class="promo-text">
-      <div class="promo-title"><span>MAL 2027</span> — номинация лучших контент-мейкеров, и мы там участвуем!</div>
-      <div class="promo-sub" id="promoSub">Номинация будет 9 декабря в 17:30. Осталось:</div>
-      <div class="promo-timer" id="promoTimer">--:--:--:--</div>
-            <div class="promo-sub" id="promoSub">бот в тг @MAL2027BOT </div>
-      <a class="promo-bot" id="promoBot" href="https://t.me/MAL2027BOT" target="_blank" rel="noopener noreferrer" style="display:none;">
-        Заходите в зал в боте @MAL2027BOT
-      </a>
-    </div>
-    <button class="promo-close" id="promoClose" type="button" aria-label="Закрыть">&#10005;</button>
-  </div>
-</div>
   <script>
     /* =========================================================
        Mell Footages — index.html (единый файл: дизайн + все функции)
@@ -1329,7 +1189,7 @@
         navHome: "Home", navUpload: "Upload", navNews: "News", navCollections: "Collections",
         navProfile: "Account", navPlayer: "Mell Player", navMusic: "Music", navRooms: "Rooms",
         navCommunity: "Community", navEvents: "Events", navTrends: "Trends", navPropose: "Propose footage",
-        navShop: "Shop", navAdmin: "Admin panel", adminPublish: "Publish News (Admin)",
+        navShop: "Shop", navGame: "Game", navAdmin: "Admin panel", adminPublish: "Publish News (Admin)",
         fieldTitle: "Title", fieldContent: "Content", fieldImage: "Image", publishBtn: "Publish",
         fieldFile: "Select file", fieldDesc: "Description (optional)", descPlaceholder: "Describe your footage...",
         proposeName: "Footage title", proposeHint: "Video: mp4, mkv, webm, mov up to 100 MB. Limit: 5 submissions per day. A moderator will review it before it appears in the catalog.",
@@ -1427,7 +1287,7 @@
         navHome: "Головна", navUpload: "Завантажити", navNews: "Новини", navCollections: "Колекції",
         navProfile: "Акаунт", navPlayer: "Плеєр Mell", navMusic: "Музика", navRooms: "Кімнати",
         navCommunity: "Спільнота", navEvents: "Події", navTrends: "Тренди", navPropose: "Запропонувати футаж",
-        navShop: "Магазин", navAdmin: "Адмін панель", adminPublish: "Опублікувати новину (Адмін)",
+        navShop: "Магазин", navGame: "Гра", navAdmin: "Адмін панель", adminPublish: "Опублікувати новину (Адмін)",
         fieldTitle: "Заголовок", fieldContent: "Текст", fieldImage: "Зображення", publishBtn: "Опублікувати",
         fieldFile: "Оберіть файл", fieldDesc: "Опис (необов'язково)", descPlaceholder: "Опишіть свій футаж...",
         proposeName: "Назва футажа", proposeHint: "Відео: mp4, mkv, webm, mov до 100 МБ. Ліміт — 5 заявок на день. Після перевірки модератором футаж з'явиться в каталозі.",
@@ -1555,7 +1415,7 @@
         navHome: "Главная", navUpload: "Загрузить", navNews: "Новости", navCollections: "Коллекции",
         navProfile: "Аккаунт", navPlayer: "Плеер Mell", navMusic: "Музыка", navRooms: "Комнаты",
         navCommunity: "Сообщество", navEvents: "События", navTrends: "Тренды", navPropose: "Предложить футаж",
-        navShop: "Магазин", navAdmin: "Админ панель", adminPublish: "Опубликовать новость (Админ)",
+        navShop: "Магазин", navGame: "Игра", navAdmin: "Админ панель", adminPublish: "Опубликовать новость (Админ)",
         fieldTitle: "Заголовок", fieldContent: "Текст", fieldImage: "Изображение", publishBtn: "Опубликовать",
         fieldFile: "Выберите файл", fieldDesc: "Описание (необязательно)", descPlaceholder: "Опишите свой футаж...",
         proposeName: "Название футажа", proposeHint: "Видео: mp4, mkv, webm, mov до 100 МБ. Лимит — 5 заявок в день. После проверки модератором футаж появится в каталоге.",
@@ -2203,12 +2063,6 @@
       const newsForm = document.getElementById('news-form');
       if (newsForm) newsForm.style.display = isCurrentUserAdmin() ? 'block' : 'none';
       // TG-баннер
-      const banner = document.getElementById('tg-warning-banner');
-      if (banner) {
-        const linked = !!(currentUserData.loggedIn && currentUserData.user && currentUserData.user.telegram_linked);
-        const closed = localStorage.getItem('tg_banner_closed') === '1';
-        banner.style.display = (currentUserData.loggedIn && !linked && !closed) ? 'flex' : 'none';
-      }
     }
 
     function renderAuthArea() {
@@ -4025,12 +3879,6 @@
       });
 
       // TG-баннер
-      document.getElementById('closeTgBanner')?.addEventListener('click', () => {
-        const b = document.getElementById('tg-warning-banner');
-        if (b) b.style.display = 'none';
-        localStorage.setItem('tg_banner_closed', '1');
-      });
-
       // Поиск
       document.getElementById('search-input')?.addEventListener('input', onSearchInput);
 
@@ -4194,10 +4042,6 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
-      if (localStorage.getItem('tg_banner_closed') === '1') {
-        const b = document.getElementById('tg-warning-banner');
-        if (b) b.style.display = 'none';
-      }
 
       applyLanguage();
       updateActiveLangButton();
@@ -4214,129 +4058,7 @@
     });
 // ================= НИЖНИЙ ПРОМО-БАННЕР =================
 // ================= НИЖНИЙ ПРОМО-БАННЕР =================
-(() => {
-  const TARGET = new Date(2026, 11, 9, 17, 30, 0);   // номинация: 9 декабря 17:30
-  const OPEN_AT = new Date(2026, 11, 9, 12, 30, 0);  // баннер сам открывается в 12:30
 
-  const banner = document.getElementById('promoBottom');
-  const closeBtn = document.getElementById('promoClose');
-  const timerEl = document.getElementById('promoTimer');
-  const subEl = document.getElementById('promoSub');
-  const botEl = document.getElementById('promoBot');
-  if (!banner) return;
-
-  const pad = n => String(n).padStart(2, '0');
-
-  // Таймер до номинации, после — надпись про бот
-  function tick() {
-    const diff = TARGET - Date.now();
-    if (diff <= 0) {
-      subEl.style.display = 'none';
-      timerEl.style.display = 'none';
-      botEl.style.display = 'inline-block';
-      return false;
-    }
-    const d = Math.floor(diff / 86400000);
-    const h = Math.floor((diff % 86400000) / 3600000);
-    const m = Math.floor((diff % 3600000) / 60000);
-    const s = Math.floor((diff % 60000) / 1000);
-    timerEl.textContent = `${d}д ${pad(h)}:${pad(m)}:${pad(s)}`;
-    return true;
-  }
-
-  function startTimer() {
-    if (!tick()) return;
-    const id = setInterval(() => { if (!tick()) clearInterval(id); }, 1000);
-  }
-
-  const now = Date.now();
-  const isOpenPhase = now >= OPEN_AT.getTime();
-
-  // Фаза 2: с 12:30 9 декабря — показываем всегда, закрыть нельзя навсегда (крестик только скрывает до перезахода)
-  // Фаза 1: до 12:30 — показываем при каждом входе, крестик скрывает до перезагрузки
-  banner.style.display = 'block';
-  startTimer();
-
-  // В фазе 1 ключ "закрыто в этой сессии" не сохраняем в localStorage,
-  // поэтому после перезагрузки баннер появляется снова.
-  // Чтобы было "один раз закрыл — не открывается до следующего захода",
-  // используем sessionStorage: он живёт в пределах вкладки.
-  // Перезаход (новая вкладка / перезагрузка браузера) сбрасывает его.
-  // Если нужен именно "после перезагрузки снова", уберите проверку ниже.
-  const SESSION_KEY = 'promo_mal2027_closed_session';
-  if (!isOpenPhase && sessionStorage.getItem(SESSION_KEY) === '1') {
-    banner.style.display = 'none';
-  }
-
-  closeBtn.addEventListener('click', () => {
-    banner.classList.add('hide');
-    setTimeout(() => { banner.style.display = 'none'; }, 400);
-    if (!isOpenPhase) sessionStorage.setItem(SESSION_KEY, '1');
-  });
-})();
-
-// ================= ПОЛНОЭКРАННЫЙ БАННЕР ПРИ ВХОДЕ =================
-(() => {
-  // ✏️ ВСТАВЬТЕ СВОЙ ТЕКСТ СЮДА
-  const FS_BANNER = {
-    id: 'welcome-1',            // при смене id баннер покажется всем снова
-    title: 'СРОЧНО',
-    text: `Проголосуйте за сайт в разработке года
-
-Как проголосовать?
-1. Заходим в бота @MAL2027BOT
-2. Нажимаем старт и подписываемся на их канал
-3. Нажимаем голосовать
-4. Выбираем дополнительные номинации
-5. Выбираем разработка года
-6. Нажимаем след.
-7. Выбираем footagesmell | site - mell футажи
-8. Подтверждаем
-
-Если мы будем хотя бы на 5-2 месте, то будет масштабная обнова и ивент`,
-    buttonText: 'Понятно',
-    image: ''                   // необязательно: ссылка на картинку, или оставьте пустым
-  };
-
-  const STORAGE_KEY = 'fs_banner_dismissed_' + FS_BANNER.id;
-  const banner = document.getElementById('fs-banner');
-  if (!banner) return;
-
-  document.getElementById('fs-banner-title').textContent = FS_BANNER.title;
-  document.getElementById('fs-banner-text').textContent = FS_BANNER.text;
-  document.getElementById('fs-banner-btn').textContent = FS_BANNER.buttonText;
-  if (FS_BANNER.image) {
-    const img = document.getElementById('fs-banner-img');
-    img.src = FS_BANNER.image;
-    img.hidden = false;
-  }
-
-  function dismissForever() {
-    try { localStorage.setItem(STORAGE_KEY, '1'); } catch (_) {}
-    banner.classList.add('hide');
-    setTimeout(() => banner.classList.remove('open', 'hide'), 300);
-  }
-
-  document.getElementById('fs-banner-btn').addEventListener('click', dismissForever);
-  document.getElementById('fs-banner-x').addEventListener('click', dismissForever);
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && banner.classList.contains('open')) dismissForever();
-  });
-
-  let alreadyDismissed = false;
-  try { alreadyDismissed = localStorage.getItem(STORAGE_KEY) === '1'; } catch (_) {}
-  if (alreadyDismissed) return;
-
-  // Ждём, пока закроется окно согласия с условиями (terms-gate), если оно есть
-  const showWhenReady = () => {
-    if (document.getElementById('terms-gate')) return false;
-    banner.classList.add('open');
-    return true;
-  };
-  if (!showWhenReady()) {
-    const timer = setInterval(() => { if (showWhenReady()) clearInterval(timer); }, 500);
-  }
-})();
   </script>
 </body>
 </html>
