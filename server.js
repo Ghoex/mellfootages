@@ -19,6 +19,7 @@ const { mountMailAuth, initMailAuth } = require('./mail-auth');
 const { mountGoogleAuth, initGoogleAuth } = require('./google-auth');
 const { mountFeatures, initFeatures, markUploaded, getVideoExtras, renameVideoExtras, deleteVideoExtras } = require('./features');
 const { mountMusicExt, initMusicExt } = require('./music-ext');
+const { mountGame, initGame } = require('./game-server');
 const {
     ACHIEVEMENTS,
     checkAndGrantAchievements,
@@ -226,7 +227,7 @@ const limiter = rateLimit({
     message: 'Слишком много запросов, попробуйте позже',
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => req.path.startsWith('/stream')
+    skip: (req) => req.path.startsWith('/stream') || req.path.startsWith('/game/')
 });
 // Строгий лимит на вход/регистрацию.
 // ВНИМАНИЕ: в исходниках было max: 5 и max: 20 — выбрано 5 (см. примечания).
@@ -489,6 +490,7 @@ app.use('/api', limiter);
 
 mountRooms(app, () => db); // комнаты-чаты: /rooms, /room/:id, /api/rooms/*
 mountFeatures(app); // теги футажей, пакетное скачивание ZIP
+mountGame(app, { getDb: () => db, requireModerator }); // новогодняя карта
 
 // Регистрация и восстановление пароля по email (код через Resend)
 mountMailAuth(app, { getDb: () => db, bcrypt, authLimiter, USERNAME_REGEX, RESERVED_USERNAMES, TERMS_VERSION });
@@ -2755,6 +2757,8 @@ async function startServer() {
             soundsDir: SOUNDS_DIR,
             coversDir: path.join(UPLOADS_DIR, 'music-covers')
         }); // музыка: users.is_musician + таблицы сборников
+
+        await initGame(db); // новогодняя карта: скины, чат, позиции
 
         console.log('✅ БД подключена!');
 
